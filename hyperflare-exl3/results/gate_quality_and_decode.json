@@ -1,0 +1,207 @@
+{
+  "quality": {
+    "math1_96083": {
+      "pass": true,
+      "tps": 51.84,
+      "content": "Step by step:\n\n1. \\(313 \\times 307 = 313 \\times (300 + 7) = 93{,}900 + 2{,}191 = 96{,}091\\)\n2. \\(96{,}091 + 129 = 96{,}220\\)\n3. \\(96{,}220 - 137 = 96{,}083\\)\n\n**Final integer: \\(\\boxed{96083}\\)**"
+    },
+    "math2_208": {
+      "pass": false,
+      "tps": 50.67,
+      "content": "Multiples of 7 up to 1000: floor(1000/7) = 142  \nMultiples of 11 up to 1000: floor(1000/11) = 90  \nMultiples of both 7 and 11 (i.e., multiples of 77): floor(1000/77) = 13  \n\nCount divisible by exactly one: 142 + 90 \u2212 2\u00d713 = 206.\n\n206"
+    },
+    "tool_calling": {
+      "pass": true,
+      "finish_reason": "tool_calls",
+      "tool_calls": [
+        {
+          "id": "call_487b2f183ba8184ac4bac1a6cf3e583a",
+          "type": "function",
+          "function": {
+            "name": "get_weather",
+            "arguments": "{\"city\": \"Tokyo\", \"unit\": \"celsius\"}"
+          }
+        },
+        {
+          "id": "call_1f4f7c44f131821fa3b130bb8f21efec",
+          "type": "function",
+          "function": {
+            "name": "convert_currency",
+            "arguments": "{\"amount\": 100, \"from\": \"USD\", \"to\": \"EUR\"}"
+          }
+        }
+      ]
+    },
+    "vision_4img": {
+      "ttft_s": 1.045,
+      "tps": 49.78,
+      "prompt_tokens": 802,
+      "content": "1. Red circle\n2. Blue square\n3. Green triangle\n4. Yellow cross"
+    }
+  },
+  "decode_prose": {
+    "x1": {
+      "concurrency": 1,
+      "agg_tps": 30.19,
+      "stream_avg_tps": 30.07,
+      "avg_ttft_ms": 353.1,
+      "overlap_s": 8.48,
+      "total_tokens": 256,
+      "wall_s": 8.835,
+      "per_stream": [
+        {
+          "tps": 30.07,
+          "ttft_ms": 353.1,
+          "toks": 256,
+          "cached": 0
+        }
+      ]
+    },
+    "x2": {
+      "concurrency": 2,
+      "agg_tps": 45.45,
+      "stream_avg_tps": 23.93,
+      "avg_ttft_ms": 699.4,
+      "overlap_s": 10.092,
+      "total_tokens": 512,
+      "wall_s": 11.919,
+      "per_stream": [
+        {
+          "tps": 22.83,
+          "ttft_ms": 747.5,
+          "toks": 256,
+          "cached": 0
+        },
+        {
+          "tps": 25.03,
+          "ttft_ms": 651.2,
+          "toks": 256,
+          "cached": 0
+        }
+      ]
+    },
+    "x3": {
+      "concurrency": 3,
+      "agg_tps": 57.85,
+      "stream_avg_tps": 20.14,
+      "avg_ttft_ms": 1095.2,
+      "overlap_s": 11.973,
+      "total_tokens": 768,
+      "wall_s": 14.277,
+      "per_stream": [
+        {
+          "tps": 19.49,
+          "ttft_ms": 1192.4,
+          "toks": 256,
+          "cached": 0
+        },
+        {
+          "tps": 19.97,
+          "ttft_ms": 1094.6,
+          "toks": 256,
+          "cached": 0
+        },
+        {
+          "tps": 20.96,
+          "ttft_ms": 998.6,
+          "toks": 256,
+          "cached": 0
+        }
+      ]
+    },
+    "x4": {
+      "concurrency": 4,
+      "agg_tps": 60.31,
+      "stream_avg_tps": 16.12,
+      "avg_ttft_ms": 1476.6,
+      "overlap_s": 14.525,
+      "total_tokens": 1024,
+      "wall_s": 18.257,
+      "per_stream": [
+        {
+          "tps": 15.35,
+          "ttft_ms": 1640.3,
+          "toks": 256,
+          "cached": 0
+        },
+        {
+          "tps": 15.72,
+          "ttft_ms": 1542.9,
+          "toks": 256,
+          "cached": 0
+        },
+        {
+          "tps": 17.13,
+          "ttft_ms": 1277.3,
+          "toks": 256,
+          "cached": 0
+        },
+        {
+          "tps": 16.29,
+          "ttft_ms": 1445.8,
+          "toks": 256,
+          "cached": 0
+        }
+      ]
+    }
+  },
+  "decode_coding": {
+    "x1_greedy": {
+      "concurrency": 1,
+      "temperature": 0.0,
+      "agg_tps": 44.89,
+      "stream_avg_tps": 44.8,
+      "total_tokens": 512,
+      "per_stream": [
+        {
+          "tps": 44.8,
+          "ttft_ms": 422.6,
+          "toks": 512
+        }
+      ]
+    },
+    "x1_temp1": {
+      "concurrency": 1,
+      "temperature": 1.0,
+      "agg_tps": 46.3,
+      "stream_avg_tps": 46.21,
+      "total_tokens": 512,
+      "per_stream": [
+        {
+          "tps": 46.21,
+          "ttft_ms": 427.1,
+          "toks": 512
+        }
+      ]
+    },
+    "x4_temp1": {
+      "concurrency": 4,
+      "temperature": 1.0,
+      "agg_tps": 65.81,
+      "stream_avg_tps": 17.39,
+      "total_tokens": 2048,
+      "per_stream": [
+        {
+          "tps": 16.42,
+          "ttft_ms": 1325.9,
+          "toks": 512
+        },
+        {
+          "tps": 18.1,
+          "ttft_ms": 1718.9,
+          "toks": 512
+        },
+        {
+          "tps": 18.54,
+          "ttft_ms": 1623.5,
+          "toks": 512
+        },
+        {
+          "tps": 16.52,
+          "ttft_ms": 1422.1,
+          "toks": 512
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "endpoint": "http://localhost:5000/v1",
+  "model": "DeepSeek-V4.1-Flash-1214-EXL3-1.60bpw",
+  "max_model_len": 524288,
+  "live_text_http": {
+    "completion_tokens": 256,
+    "wall_seconds": 8.157,
+    "wall_tok_s": 31.38,
+    "has_reasoning": true
+  },
+  "live_4image_vision_vqa": {
+    "pass": true,
+    "wall_seconds": 13.845,
+    "content": "- Image 1: Red circle\n- Image 2: Blue square\n- Image 3: Green triangle\n- Image 4: Yellow diamond (rotated square/rhombus)"
+  },
+  "memory_after_live_tests": {
+    "mem_avail_gib": 3.369,
+    "swap_used_gib": 0.0
+  }
+}

@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+*.pyo
+.DS_Store
+hyperflare-exl3/video/frames/
+*.log

@@ -1,0 +1,3 @@
+pre:   MemTotal: 125442232 kB  MemFree: 3809760 kB  MemAvailable: 5047128 kB  Buffers: 15316 kB  Cached: 2182212 kB  SwapTotal: 16777212 kB  SwapFree: 16777212 kB  
+turn1: MemTotal: 125442232 kB  MemFree: 2858184 kB  MemAvailable: 4437576 kB  Buffers: 16052 kB  Cached: 2524144 kB  SwapTotal: 16777212 kB  SwapFree: 16777212 kB  
+turn2: MemTotal: 125442232 kB  MemFree: 2844520 kB  MemAvailable: 4433360 kB  Buffers: 16052 kB  Cached: 2533764 kB  SwapTotal: 16777212 kB  SwapFree: 16777212 kB  

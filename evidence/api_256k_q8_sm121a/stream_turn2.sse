@@ -1,0 +1,34 @@
+data: {"id": "chatcmpl-3e200601470d4bdcb93c03bd54e2fe2f", "object": "chat.completion.chunk", "created": 1797417978, "choices": [{"index": 0, "delta": {"role": "assistant", "reasoning_content": "We"}, "finish_reason": null}], "model": "DeepSeek-V4.1-Flash-1214-EXL3-1.60bpw"}
+
+data: {"id": "chatcmpl-3e200601470d4bdcb93c03bd54e2fe2f", "object": "chat.completion.chunk", "created": 1797417978, "choices": [{"index": 0, "delta": {"reasoning_content": " need"}, "finish_reason": null}], "model": "DeepSeek-V4.1-Flash-1214-EXL3-1.60bpw"}
+
+data: {"id": "chatcmpl-3e200601470d4bdcb93c03bd54e2fe2f", "object": "chat.completion.chunk", "created": 1797417978, "choices": [{"index": 0, "delta": {"reasoning_content": " answer"}, "finish_reason": null}], "model": "DeepSeek-V4.1-Flash-1214-EXL3-1.60bpw"}
+
+data: {"id": "chatcmpl-3e200601470d4bdcb93c03bd54e2fe2f", "object": "chat.completion.chunk", "created": 1797417978, "choices": [{"index": 0, "delta": {"reasoning_content": " just"}, "finish_reason": null}], "model": "DeepSeek-V4.1-Flash-1214-EXL3-1.60bpw"}
+
+data: {"id": "chatcmpl-3e200601470d4bdcb93c03bd54e2fe2f", "object": "chat.completion.chunk", "created": 1797417979, "choices": [{"index": 0, "delta": {"reasoning_content": " word"}, "finish_reason": null}], "model": "DeepSeek-V4.1-Flash-1214-EXL3-1.60bpw"}
+
+data: {"id": "chatcmpl-3e200601470d4bdcb93c03bd54e2fe2f", "object": "chat.completion.chunk", "created": 1797417979, "choices": [{"index": 0, "delta": {"reasoning_content": "."}, "finish_reason": null}], "model": "DeepSeek-V4.1-Flash-1214-EXL3-1.60bpw"}
+
+data: {"id": "chatcmpl-3e200601470d4bdcb93c03bd54e2fe2f", "object": "chat.completion.chunk", "created": 1797417979, "choices": [{"index": 0, "delta": {"reasoning_content": " Code"}, "finish_reason": null}], "model": "DeepSeek-V4.1-Flash-1214-EXL3-1.60bpw"}
+
+data: {"id": "chatcmpl-3e200601470d4bdcb93c03bd54e2fe2f", "object": "chat.completion.chunk", "created": 1797417979, "choices": [{"index": 0, "delta": {"reasoning_content": " word"}, "finish_reason": null}], "model": "DeepSeek-V4.1-Flash-1214-EXL3-1.60bpw"}
+
+data: {"id": "chatcmpl-3e200601470d4bdcb93c03bd54e2fe2f", "object": "chat.completion.chunk", "created": 1797417979, "choices": [{"index": 0, "delta": {"reasoning_content": " SP"}, "finish_reason": null}], "model": "DeepSeek-V4.1-Flash-1214-EXL3-1.60bpw"}
+
+data: {"id": "chatcmpl-3e200601470d4bdcb93c03bd54e2fe2f", "object": "chat.completion.chunk", "created": 1797417979, "choices": [{"index": 0, "delta": {"reasoning_content": "ARK"}, "finish_reason": null}], "model": "DeepSeek-V4.1-Flash-1214-EXL3-1.60bpw"}
+
+data: {"id": "chatcmpl-3e200601470d4bdcb93c03bd54e2fe2f", "object": "chat.completion.chunk", "created": 1797417979, "choices": [{"index": 0, "delta": {"reasoning_content": "41"}, "finish_reason": null}], "model": "DeepSeek-V4.1-Flash-1214-EXL3-1.60bpw"}
+
+data: {"id": "chatcmpl-3e200601470d4bdcb93c03bd54e2fe2f", "object": "chat.completion.chunk", "created": 1797417979, "choices": [{"index": 0, "delta": {"reasoning_content": "."}, "finish_reason": null}], "model": "DeepSeek-V4.1-Flash-1214-EXL3-1.60bpw"}
+
+data: {"id": "chatcmpl-3e200601470d4bdcb93c03bd54e2fe2f", "object": "chat.completion.chunk", "created": 1797417979, "choices": [{"index": 0, "delta": {"content": "SP"}, "finish_reason": null}], "model": "DeepSeek-V4.1-Flash-1214-EXL3-1.60bpw"}
+
+data: {"id": "chatcmpl-3e200601470d4bdcb93c03bd54e2fe2f", "object": "chat.completion.chunk", "created": 1797417979, "choices": [{"index": 0, "delta": {"content": "ARK"}, "finish_reason": null}], "model": "DeepSeek-V4.1-Flash-1214-EXL3-1.60bpw"}
+
+data: {"id": "chatcmpl-3e200601470d4bdcb93c03bd54e2fe2f", "object": "chat.completion.chunk", "created": 1797417979, "choices": [{"index": 0, "delta": {"content": "41"}, "finish_reason": null}], "model": "DeepSeek-V4.1-Flash-1214-EXL3-1.60bpw"}
+
+data: {"id": "chatcmpl-3e200601470d4bdcb93c03bd54e2fe2f", "object": "chat.completion.chunk", "created": 1797417979, "choices": [{"index": 0, "delta": {}, "finish_reason": "stop", "eos_reason": "stop_token"}], "model": "DeepSeek-V4.1-Flash-1214-EXL3-1.60bpw", "timings": {"cache_n": 0, "prompt_n": 63, "prompt_ms": 570.0, "prompt_per_token_ms": 9.047619047619047, "prompt_per_second": 110.52631578947368, "predicted_n": 17, "predicted_ms": 730.0, "predicted_per_token_ms": 42.94117647058823, "predicted_per_second": 23.28767123287671}}
+
+data: [DONE]
+

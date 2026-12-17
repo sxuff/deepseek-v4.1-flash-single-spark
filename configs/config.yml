@@ -1,0 +1,88 @@
+# Production single-DGX-Spark tabbyAPI config (256K Q8 Daily Driver — Live Verified on GX10)
+# Model : tekosML/DeepSeek-V4.1-Flash-1214-EXL3-1.60bpw (MIT, stock ExLlamaV3 >= 1.7.4, sm_121a)
+# Target: 1x NVIDIA DGX Spark (GB10, ARM64 sm_121, ~119.63 GiB usable unified RAM + NVMe)
+#
+# Live verified footprint on gx10-fe09 (16,384-token cold prefill -> 128 decode, 0 B swap):
+#   text_trunk_0_39 resident weights    : 102.977 GiB
+#   256K Q8 CED/CSA2 MLA KV cache       :   0.525 GiB (only 4 global KV pools across 40 layers)
+#   CUDA alloc / peak (chunk_size=4096) : 104.52 / 105.49 GiB (reserved peak 105.67 GiB)
+#   Min host MemAvailable               :   3.13 GiB (0.00 GiB swap)
+#   Measured prefill / warm decode      : 844.12 tok/s (16K cold) / ~22-23 tok/s
+#   embed_tokens (1.233 GiB) + Engram (194.555 GiB): streamed from local NVMe SSD
+
+network:
+  host: 0.0.0.0
+  port: 5000
+  web_ui: true
+  # Set disable_auth: false and configure api_tokens.yml before exposing beyond localhost/trusted LAN
+  disable_auth: true
+  allowed_origins: ["*"]
+  api_servers: ["OAI"]
+  sse_ping_interval: 15
+
+logging:
+  log_prompt: false
+  log_generation_params: false
+  log_requests: false
+  log_live_status: true
+
+model:
+  model_dir: /models
+  model_name: DeepSeek-V4.1-Flash-1214-EXL3-1.60bpw
+  backend: exllamav3
+
+  # 256K context at high-precision Q8 KV (only 0.525 GiB thanks to 4 shared CED/CSA2 pools)
+  max_seq_len: 262144
+  cache_size: 262144
+  cache_mode: Q8
+
+  # Tuned prefill & single-Spark UMA guardrails:
+  # - chunk_size: 4096 pushes 16K prefill to 844 tok/s on sm_121a (lower to 2048/512 if tight RAM)
+  # - max_batch_size: 1 prevents concurrent-request activation spikes
+  # - warmup: false avoids ~1 GiB load-time RSS spike
+  chunk_size: 4096
+  max_batch_size: 1
+  autosplit_reserve: [96]
+  output_chunking: true
+  warmup: false
+
+  # Disable 0.767 GiB BF16 vision tower in text-only deployments (use config-vision.yml for multimodal)
+  vision: false
+
+  # CRITICAL: NEVER preload the 194.555 GiB FP8 Engram tables into unified RAM!
+  # Stream both Engram tables and the 1.233 GiB BF16 token embedding table from local NVMe SSD.
+  ngram_ram: false
+  embed_stream_from_disk: true
+
+  # DeepSeek-V4.1-Flash reasoning (<think>) + spaced DSML (<｜DSML｜>) tool-calling parser
+  reasoning: true
+  reasoning_start_token: "<think>"
+  reasoning_end_token: "</think>"
+  start_in_reasoning: auto
+  tool_calls_in_reasoning: true
+  tool_format: deepseek_v41
+
+# Top-level draft_model block (required by tabbyAPI schema).
+# Default disabled so 256K Q8 runs OOM-free on GUI-resident Sparks (~112-113 GiB available).
+# For dedicated headless Sparks (>=116 GiB pre-load MemAvailable), use --profile 16k-mtp or --mtp.
+draft_model:
+  draft_mode: disabled
+  draft_cache_mode: Q4
+
+sampling:
+  override_preset: null
+  temperature:
+    override: 1.0
+    force: false
+  top_p:
+    override: 0.95
+    force: false
+
+memory:
+  sysmem_recurrent_cache: 256
+  sysmem_kv_cache: 0
+  sysmem_multimodal_cache: 256
+  cuda_malloc_async: false
+
+developer:
+  unsafe_launch: false

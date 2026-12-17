@@ -1,0 +1,19 @@
+{
+  "model": "DeepSeek-V4.1-Flash-1214-EXL3-1.60bpw",
+  "nTok": 622,
+  "avg_tok_s": 67.65,
+  "peak_tok_s": 82.33,
+  "ttft_ms": 738,
+  "decode_s": 9.18,
+  "usage": {
+    "prompt_tokens": 493,
+    "completion_tokens": 622,
+    "total_tokens": 1115,
+    "prompt_tokens_details": {
+      "cached_tokens": 1
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 110
+    }
+  }
+}

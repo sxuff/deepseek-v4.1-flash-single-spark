@@ -1,0 +1,110 @@
+{
+  "status": "measured",
+  "meta": {
+    "model_dir": "/home/sxuf/models/DeepSeek-V4.1-Flash-1214-EXL3-1.60bpw",
+    "max_seq_len": 262144,
+    "k_bits": 8,
+    "v_bits": 8,
+    "chunk_size": 4096,
+    "prompt_tokens_target": 16384,
+    "max_new_tokens": 128,
+    "temperature": 1.0,
+    "top_p": 0.95,
+    "seed": 42,
+    "use_mtp": false,
+    "vision": false,
+    "no_warmup": true,
+    "exllamav3_version": "1.7.4",
+    "torch_version": "2.14.1+cu130",
+    "cuda_version": "13.0"
+  },
+  "engram_check": {
+    "engram_tables_checked": 2,
+    "tables": [
+      {
+        "key": "layers.1.engram.embed",
+        "mode": "fp16_disk",
+        "on_disk": true,
+        "scale_on_disk": true,
+        "ram_cache_cap": 0
+      },
+      {
+        "key": "layers.14.engram.embed",
+        "mode": "fp16_disk",
+        "on_disk": true,
+        "scale_on_disk": true,
+        "ram_cache_cap": 0
+      }
+    ]
+  },
+  "metrics": {
+    "load_time_s": 48.5865,
+    "ttft_s": 19.608,
+    "prompt_tokens": 16384,
+    "cached_tokens": 0,
+    "prefill_tokens_uncached": 16384,
+    "time_prefill_s": 19.4096,
+    "prefill_tps": 844.118,
+    "generated_tokens": 128,
+    "time_generate_s": 6.4476,
+    "decode_tps": 19.852,
+    "eos_reason": "max_new_tokens",
+    "mtp_accepted": 0,
+    "mtp_rejected": 0,
+    "mtp_drafted": 0,
+    "mtp_acceptance_pct": null,
+    "mtp_rounds": 0,
+    "cuda_alloc_gib": 104.5175,
+    "cuda_peak_allocated_gib": 105.4939,
+    "cuda_peak_reserved_gib": 105.6738
+  },
+  "meminfo_pre_load": {
+    "MemTotal": 119.63103485107422,
+    "MemFree": 113.52056503295898,
+    "MemAvailable": 113.45349502563477,
+    "Buffers": 0.037189483642578125,
+    "Cached": 0.7534370422363281,
+    "SwapCached": 0.0,
+    "SwapTotal": 15.999996185302734,
+    "SwapFree": 15.999996185302734,
+    "SwapUsed": 0.0
+  },
+  "meminfo_post_load": {
+    "MemTotal": 119.63103485107422,
+    "MemFree": 4.6866912841796875,
+    "MemAvailable": 4.90631103515625,
+    "Buffers": 0.01500701904296875,
+    "Cached": 1.1258163452148438,
+    "SwapCached": 0.0,
+    "SwapTotal": 15.999996185302734,
+    "SwapFree": 15.999996185302734,
+    "SwapUsed": 0.0
+  },
+  "meminfo_post_run": {
+    "MemTotal": 119.63103485107422,
+    "MemFree": 3.012561798095703,
+    "MemAvailable": 3.1382064819335938,
+    "Buffers": 0.012050628662109375,
+    "Cached": 1.0373878479003906,
+    "SwapCached": 0.0,
+    "SwapTotal": 15.999996185302734,
+    "SwapFree": 15.999996185302734,
+    "SwapUsed": 0.0
+  },
+  "memory_guard": {
+    "min_avail_gib_threshold": 2.0,
+    "max_swap_delta_gib_threshold": 0.5,
+    "breach_seconds_threshold": 3.0,
+    "baseline_mem_available_gib": 113.4535,
+    "baseline_swap_used_gib": 0.0,
+    "baseline_cgroup_swap_gib": 0.0,
+    "min_mem_available_gib": 3.1333,
+    "max_page_cache_gib": 54.2625,
+    "max_swap_used_gib": 0.0,
+    "max_swap_delta_gib": 0.0,
+    "max_cgroup_swap_gib": 0.0,
+    "max_self_rss_gib": 2.7926,
+    "samples": 296
+  },
+  "generated_text": "We need answer. Need parse prompt. They give repeated telemetry line many times, truncated at end? Need summarize bottleneck and write concise Python fix. Need think: DGX Spark GB10 unified memory 119.7 GiB usable, resident EXL3-1.60bpw backbone 109.29 GiB. Intact FP8 Engram shards streamed from local NVMe SSD, CSA2 MLA quantized KV cache active, 3-layer DSpark MTP drafter enabled. Bottleneck likely unified memory headroom: 119.7 - 109.29 = 10.41 GiB left."
+}

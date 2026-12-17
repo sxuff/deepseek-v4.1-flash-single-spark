@@ -1,0 +1,38 @@
+Command:
+/home/sxuf/spark-exl3/.venv/bin/python /home/sxuf/spark-exl3/exllamav3/examples/chat.py -m /home/sxuf/models/DeepSeek-V4.1-Flash-1214-EXL3-1.60bpw -mode ds4 -cs 8192 -cq 4 -chunk_size 1024 -gcs 1024 -ambs 1 -mtp -tps -basic -prompt "Reply with OK and a 1-sentence explanation of DeepSeek Engram."
+
+Exit code: 1 (CPU-only pre-load failure; 0 GiB GPU memory allocated)
+
+Output:
+Traceback (most recent call last):
+  File "/home/sxuf/spark-exl3/exllamav3/examples/chat.py", line 696, in <module>
+    main(_args)
+  File "/home/sxuf/spark-exl3/.venv/lib/python3.12/site-packages/torch/utils/_contextlib.py", line 124, in decorate_context
+    return func(*args, **kwargs)
+  File "/home/sxuf/spark-exl3/exllamav3/examples/chat.py", line 72, in main
+    model, config, cache, tokenizer, draft_model, draft_config, draft_cache = model_init.init(args)
+                                                                              ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/sxuf/spark-exl3/.venv/lib/python3.12/site-packages/exllamav3/model_init.py", line 293, in init
+    model = Model.from_config(config, swa_full = args.swa_full)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/sxuf/spark-exl3/.venv/lib/python3.12/site-packages/exllamav3/model/model.py", line 205, in from_config
+    model = config.model_classes[component](config, **kwargs)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/sxuf/spark-exl3/.venv/lib/python3.12/site-packages/exllamav3/architecture/deepseek_v41.py", line 139, in __init__
+    super().__init__(config, **kwargs)
+  File "/home/sxuf/spark-exl3/.venv/lib/python3.12/site-packages/exllamav3/architecture/deepseek_v4.py", line 167, in __init__
+    self.modules += self.make_pre_block(idx, key)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/sxuf/spark-exl3/.venv/lib/python3.12/site-packages/exllamav3/architecture/deepseek_v41.py", line 173, in make_pre_block
+    token_map = engram_token_map(os.path.join(config.directory, "tokenizer.json"))
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/sxuf/spark-exl3/.venv/lib/python3.12/site-packages/exllamav3/architecture/deepseek_v41.py", line 35, in engram_token_map
+    for i in range(tokenizer.get_vocab_size(with_added_tokens = True)):
+                   ^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'tokenizers.Tokenizer' object has no attribute 'get_vocab_size'
+
+Root cause:
+/home/sxuf/spark-exl3/.venv has tokenizers 1.0.0 installed (unbounded `tokenizers>=0.21.1` in ExLlamaV3 1.7.4 pyproject.toml).
+Fix:
+- In recipe scripts (benchmark.py, quick_test.sh, launch.sh): handled transparently via scripts/tokenizers_compat.py (verified engram_compressed_vocab_size == 99092).
+- For stock examples/chat.py directly: run `./scripts/setup_spark.sh --fix-deps` (or `pip install "tokenizers>=0.21.1,<1.0"`) in ~/spark-exl3/.venv.

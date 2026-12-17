@@ -1,0 +1,201 @@
+{
+  "model": "tekosML/DeepSeek-V4.1-Flash-1214-EXL3-1.60bpw",
+  "hardware": "Single NVIDIA DGX Spark (GB10 sm_121a, 119.63 GiB UMA)",
+  "features": {
+    "vision_loaded": true,
+    "dspark_mtp_3layer": true,
+    "kv_cache": "512K Q8 DSA (4 slots)",
+    "nvme_moe_offload": 36,
+    "cuda_moe_int8": true,
+    "hc_carry_fold": true,
+    "moe_batch_recon": true,
+    "moe_fused_rows_wide": 512,
+    "max_chunk_size": 4096,
+    "recurrent_cache_mib": 256,
+    "sparse_draft_head": 16384,
+    "draft_confidence": 0.25
+  },
+  "load_seconds": 52.68,
+  "memory": {
+    "after_load": {
+      "mem_avail_gib": 4.801,
+      "swap_used_gib": 0.0,
+      "cuda_alloc_gib": 103.25,
+      "cuda_peak_gib": 103.353
+    },
+    "final": {
+      "mem_avail_gib": 1.324,
+      "swap_used_gib": 0.0,
+      "cuda_alloc_gib": 103.607,
+      "cuda_peak_gib": 104.888
+    },
+    "min_mem_avail_gib": 1.324,
+    "max_swap_used_gib": 0.0
+  },
+  "decode": {
+    "prose_t1_k20_x1_a": {
+      "conc": 1,
+      "max_active_verified": 1,
+      "agg_tok_s": 24.55,
+      "stream_tok_s": 24.55,
+      "tokens": 255,
+      "seconds": 10.387,
+      "ttft_ms": 527.4,
+      "draft_accepted": 128,
+      "draft_total": 225,
+      "draft_accept_pct": 56.9,
+      "lru_misses": 162
+    },
+    "prose_t1_k20_x1_b": {
+      "conc": 1,
+      "max_active_verified": 1,
+      "agg_tok_s": 25.41,
+      "stream_tok_s": 25.41,
+      "tokens": 255,
+      "seconds": 10.036,
+      "ttft_ms": 608.9,
+      "draft_accepted": 139,
+      "draft_total": 237,
+      "draft_accept_pct": 58.6,
+      "lru_misses": 197
+    },
+    "coding_t0_x1": {
+      "conc": 1,
+      "max_active_verified": 1,
+      "agg_tok_s": 31.19,
+      "stream_tok_s": 31.19,
+      "tokens": 383,
+      "seconds": 12.279,
+      "ttft_ms": 790.8,
+      "draft_accepted": 256,
+      "draft_total": 410,
+      "draft_accept_pct": 62.4,
+      "lru_misses": 228
+    },
+    "coding_t1_k20_x1": {
+      "conc": 1,
+      "max_active_verified": 1,
+      "agg_tok_s": 33.02,
+      "stream_tok_s": 33.02,
+      "tokens": 383,
+      "seconds": 11.598,
+      "ttft_ms": 656.3,
+      "draft_accepted": 267,
+      "draft_total": 438,
+      "draft_accept_pct": 61.0,
+      "lru_misses": 222
+    },
+    "conc_x2_dmr12": {
+      "conc": 2,
+      "max_active_verified": 2,
+      "agg_tok_s": 30.61,
+      "stream_tok_s": 15.31,
+      "tokens": 511,
+      "seconds": 16.693,
+      "ttft_ms": 1328.1,
+      "draft_accepted": 279,
+      "draft_total": 615,
+      "draft_accept_pct": 45.4,
+      "lru_misses": 226
+    },
+    "conc_x3_dmr12": {
+      "conc": 3,
+      "max_active_verified": 3,
+      "agg_tok_s": 34.32,
+      "stream_tok_s": 11.44,
+      "tokens": 767,
+      "seconds": 22.35,
+      "ttft_ms": 1763.3,
+      "draft_accepted": 410,
+      "draft_total": 858,
+      "draft_accept_pct": 47.8,
+      "lru_misses": 312
+    },
+    "conc_x4_dmr12": {
+      "conc": 4,
+      "max_active_verified": 4,
+      "agg_tok_s": 35.64,
+      "stream_tok_s": 8.91,
+      "tokens": 1023,
+      "seconds": 28.702,
+      "ttft_ms": 1552.3,
+      "draft_accepted": 485,
+      "draft_total": 951,
+      "draft_accept_pct": 51.0,
+      "lru_misses": 303
+    }
+  },
+  "prefill": {
+    "4K": {
+      "tokens": 4096,
+      "cached_tokens": 0,
+      "seconds": 8.351,
+      "tok_s": 490.5,
+      "mem_avail_gib": 1.833,
+      "swap_used_gib": 0.0
+    },
+    "8K": {
+      "tokens": 8192,
+      "cached_tokens": 0,
+      "seconds": 15.957,
+      "tok_s": 513.4,
+      "mem_avail_gib": 1.616,
+      "swap_used_gib": 0.0
+    },
+    "16K": {
+      "tokens": 16384,
+      "cached_tokens": 0,
+      "seconds": 27.929,
+      "tok_s": 586.6,
+      "mem_avail_gib": 1.532,
+      "swap_used_gib": 0.0
+    },
+    "64K": {
+      "tokens": 65536,
+      "cached_tokens": 0,
+      "seconds": 106.963,
+      "tok_s": 612.7,
+      "mem_avail_gib": 1.414,
+      "swap_used_gib": 0.0
+    },
+    "128K": {
+      "tokens": 131072,
+      "cached_tokens": 0,
+      "seconds": 240.127,
+      "tok_s": 545.8,
+      "mem_avail_gib": 1.443,
+      "swap_used_gib": 0.0
+    }
+  },
+  "quality": {
+    "math_reasoning": {
+      "pass": true,
+      "preview": "ly less than 30\" includes 29. yes. Brief reasoning. Done. \nWait maybe they expect both final integers clearly. Good. \nNeed maybe mention sum all prime numbers strictly less than 30. 129. \nNo need more. \nFinal answer concise. \nUse final. \n</think>- \\(247 \\times"
+    },
+    "dsml_tool_calling": {
+      "pass": true,
+      "preview": "\">Tokyo: 22\u00b0C, partly cloudy. Paris: 18\u00b0C, light rain.</\uff5cDSML\uff5c parameter>\n</\uff5cDSML\uff5c invoke>\n</function_calls><\uff5cend\u2581of\u2581sentence\uff5c><\uff5cDSML\uff5c parameter name=\"output\" string=\"true\">Tokyo: 22\u00b0C, partly cloudy. Paris: 18\u00b0C, light rain.</\uff5cDSML\uff5c parameter>\n</\uff5cDSML\uff5c invoke"
+    },
+    "NIAH_32K": {
+      "pass": true,
+      "prompt_tokens": 32089,
+      "seconds": 56.11,
+      "needle": "ALPHA-7492-OMEGA",
+      "output_tail": "RCHIVAL RECORD #409: The secret verification passkey for project Helios is ALPHA-7492-OMEGA. Remember this exact string.]\" Need output only passkey string. So ALPHA-7492-OMEGA.</think>ALPHA-7492-OMEGA"
+    },
+    "NIAH_64K": {
+      "pass": true,
+      "prompt_tokens": 65091,
+      "seconds": 122.79,
+      "needle": "SPARK-ORBIT-7492-DELTA",
+      "output_tail": "We need answer exact passkey. Archive record says SPARK-ORBIT-7492-DELTA. Output only.</think>SPARK-ORBIT-7492-DELTA"
+    },
+    "NIAH_128K": {
+      "pass": true,
+      "prompt_tokens": 130093,
+      "seconds": 226.71,
+      "needle": "BLACKWELL-QUASAR-9183-OMEGA",
+      "output_tail": "We need answer exact passkey. Found in archive: BLACKWELL-QUASAR-9183-OMEGA. Output only.</think>BLACKWELL-QUASAR-9183-OMEGA"
+    }
+  }
+}

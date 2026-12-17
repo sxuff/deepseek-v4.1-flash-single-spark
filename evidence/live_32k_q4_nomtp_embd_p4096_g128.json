@@ -1,0 +1,110 @@
+{
+  "status": "measured",
+  "meta": {
+    "model_dir": "/home/sxuf/models/DeepSeek-V4.1-Flash-1214-EXL3-1.60bpw",
+    "max_seq_len": 32768,
+    "k_bits": 4,
+    "v_bits": 4,
+    "chunk_size": 512,
+    "prompt_tokens_target": 4096,
+    "max_new_tokens": 128,
+    "temperature": 1.0,
+    "top_p": 0.95,
+    "seed": 42,
+    "use_mtp": false,
+    "vision": false,
+    "no_warmup": true,
+    "exllamav3_version": "1.7.4",
+    "torch_version": "2.14.1+cu130",
+    "cuda_version": "13.0"
+  },
+  "engram_check": {
+    "engram_tables_checked": 2,
+    "tables": [
+      {
+        "key": "layers.1.engram.embed",
+        "mode": "fp16_disk",
+        "on_disk": true,
+        "scale_on_disk": true,
+        "ram_cache_cap": 0
+      },
+      {
+        "key": "layers.14.engram.embed",
+        "mode": "fp16_disk",
+        "on_disk": true,
+        "scale_on_disk": true,
+        "ram_cache_cap": 0
+      }
+    ]
+  },
+  "metrics": {
+    "load_time_s": 45.9594,
+    "ttft_s": 12.7889,
+    "prompt_tokens": 4096,
+    "cached_tokens": 0,
+    "prefill_tokens_uncached": 4096,
+    "time_prefill_s": 12.5449,
+    "prefill_tps": 326.507,
+    "generated_tokens": 128,
+    "time_generate_s": 6.0364,
+    "decode_tps": 21.205,
+    "eos_reason": "max_new_tokens",
+    "mtp_accepted": 0,
+    "mtp_rejected": 0,
+    "mtp_drafted": 0,
+    "mtp_acceptance_pct": null,
+    "mtp_rounds": 0,
+    "cuda_alloc_gib": 104.0303,
+    "cuda_peak_allocated_gib": 104.1821,
+    "cuda_peak_reserved_gib": 104.291
+  },
+  "meminfo_pre_load": {
+    "MemTotal": 119.63103485107422,
+    "MemFree": 111.01977920532227,
+    "MemAvailable": 112.6605453491211,
+    "Buffers": 0.08226776123046875,
+    "Cached": 2.3634185791015625,
+    "SwapCached": 0.0,
+    "SwapTotal": 15.999996185302734,
+    "SwapFree": 15.999996185302734,
+    "SwapUsed": 0.0
+  },
+  "meminfo_post_load": {
+    "MemTotal": 119.63103485107422,
+    "MemFree": 4.224010467529297,
+    "MemAvailable": 4.833900451660156,
+    "Buffers": 0.03993988037109375,
+    "Cached": 1.2802848815917969,
+    "SwapCached": 0.0,
+    "SwapTotal": 15.999996185302734,
+    "SwapFree": 15.999996185302734,
+    "SwapUsed": 0.0
+  },
+  "meminfo_post_run": {
+    "MemTotal": 119.63103485107422,
+    "MemFree": 3.609710693359375,
+    "MemAvailable": 4.139499664306641,
+    "Buffers": 0.040409088134765625,
+    "Cached": 1.2023849487304688,
+    "SwapCached": 0.0,
+    "SwapTotal": 15.999996185302734,
+    "SwapFree": 15.999996185302734,
+    "SwapUsed": 0.0
+  },
+  "memory_guard": {
+    "min_avail_gib_threshold": 2.0,
+    "max_swap_delta_gib_threshold": 0.5,
+    "breach_seconds_threshold": 3.0,
+    "baseline_mem_available_gib": 112.6605,
+    "baseline_swap_used_gib": 0.0,
+    "baseline_cgroup_swap_gib": 0.0,
+    "min_mem_available_gib": 4.1294,
+    "max_page_cache_gib": 54.4487,
+    "max_swap_used_gib": 0.0,
+    "max_swap_delta_gib": 0.0,
+    "max_cgroup_swap_gib": 0.0,
+    "max_self_rss_gib": 2.4118,
+    "samples": 255
+  },
+  "generated_text": "The user is presenting a log that repeats the same telemetry line many times (truncated at end). Need summarize bottleneck and write concise Python fix.\n\nBottleneck: unified memory pressure. 119.7 GiB usable, backbone resident 109.29 GiB leaves ~10.41 GiB free. Engram shards streamed from NVMe, KV cache active, MTP drafter enabled. Memory headroom is tight (~10.4 GiB), leaving little room for KV cache growth + drafter activations + transient buffers; streaming Engram from NVMe adds I/O latency and memory churn; repeated"
+}

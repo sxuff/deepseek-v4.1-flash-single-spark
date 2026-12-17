@@ -1,0 +1,56 @@
+{
+  "prefill": {
+    "4k": {
+      "prompt": 5349,
+      "cached": 0,
+      "ttft_s": 3.511,
+      "prefill_tps": 1523.3
+    },
+    "16k": {
+      "prompt": 21136,
+      "cached": 0,
+      "ttft_s": 12.362,
+      "prefill_tps": 1709.7
+    }
+  },
+  "prose": {
+    "x1": {
+      "agg_tps": 31.04,
+      "stream_avg_tps": 30.92,
+      "overlap_s": 8.25,
+      "tot_toks": 256
+    },
+    "x2": {
+      "agg_tps": 46.16,
+      "stream_avg_tps": 23.96,
+      "overlap_s": 10.23,
+      "tot_toks": 512
+    },
+    "x3": {
+      "agg_tps": 52.7,
+      "stream_avg_tps": 19.11,
+      "overlap_s": 11.98,
+      "tot_toks": 768
+    },
+    "x4": {
+      "agg_tps": 58.68,
+      "stream_avg_tps": 15.64,
+      "overlap_s": 15.29,
+      "tot_toks": 1024
+    }
+  },
+  "coding": {
+    "x1": {
+      "agg_tps": 48.05,
+      "stream_avg_tps": 47.96,
+      "overlap_s": 10.66,
+      "tot_toks": 512
+    },
+    "x4": {
+      "agg_tps": 66.26,
+      "stream_avg_tps": 17.66,
+      "overlap_s": 27.11,
+      "tot_toks": 2048
+    }
+  }
+}

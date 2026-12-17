@@ -1,0 +1,45 @@
+{
+  "label": "cache1G_balanced_adaptive",
+  "prefill": {
+    "4k": {
+      "prompt": 5780,
+      "cached": 0,
+      "ttft_s": 3.744,
+      "prefill_tps": 1543.9
+    },
+    "16k": {
+      "prompt": 22971,
+      "cached": 0,
+      "ttft_s": 12.732,
+      "prefill_tps": 1804.2
+    }
+  },
+  "prose": {
+    "x1": {
+      "agg_tps": 33.1,
+      "stream_avg_tps": 32.97
+    },
+    "x2": {
+      "agg_tps": 45.6,
+      "stream_avg_tps": 23.14
+    },
+    "x3": {
+      "agg_tps": 56.73,
+      "stream_avg_tps": 19.4
+    },
+    "x4": {
+      "agg_tps": 61.94,
+      "stream_avg_tps": 16.01
+    }
+  },
+  "coding": {
+    "x1": {
+      "agg_tps": 43.54,
+      "stream_avg_tps": 43.45
+    },
+    "x4": {
+      "agg_tps": 67.57,
+      "stream_avg_tps": 17.75
+    }
+  }
+}

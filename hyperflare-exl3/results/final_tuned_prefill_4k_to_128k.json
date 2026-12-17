@@ -1,0 +1,32 @@
+{
+  "4k": {
+    "prompt_tokens": 5285,
+    "cached_tokens": 0,
+    "ttft_s": 3.558,
+    "prefill_tps": 1485.3
+  },
+  "8k": {
+    "prompt_tokens": 10488,
+    "cached_tokens": 0,
+    "ttft_s": 6.44,
+    "prefill_tps": 1628.5
+  },
+  "16k": {
+    "prompt_tokens": 20807,
+    "cached_tokens": 1,
+    "ttft_s": 12.067,
+    "prefill_tps": 1724.3
+  },
+  "64k": {
+    "prompt_tokens": 82905,
+    "cached_tokens": 1,
+    "ttft_s": 48.186,
+    "prefill_tps": 1720.5
+  },
+  "128k": {
+    "prompt_tokens": 165802,
+    "cached_tokens": 1,
+    "ttft_s": 97.176,
+    "prefill_tps": 1706.2
+  }
+}

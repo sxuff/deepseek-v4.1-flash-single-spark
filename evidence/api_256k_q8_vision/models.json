@@ -1,0 +1,1 @@
+{"object":"list","data":[{"id":"DeepSeek-V4.1-Flash-1214-EXL3-1.60bpw","object":"model","created":1797419795,"owned_by":"tabbyAPI","logging":null,"parameters":null,"meta":{"n_ctx_train":1048576,"n_ctx":262144,"n_vocab":129280,"n_embd":5120,"size":321101984075},"max_model_len":262144}]}

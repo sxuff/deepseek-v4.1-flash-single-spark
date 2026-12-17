@@ -1,0 +1,33 @@
+Command:
+/home/sxuf/spark-exl3/.venv/bin/python scripts/benchmark.py --inspect-footprint
+
+Checkpoint: /home/sxuf/models/DeepSeek-V4.1-Flash-1214-EXL3-1.60bpw
+Pinned revision: 4c50e518102133f3b071141087be2ba2f303ed09 (verified by supervise.py --verify-checkpoint: 25 files including 20 safetensors)
+
+=== Safetensors Header Size Breakdown (GiB) ===
+  embed_tokens          :    1.233 GiB   (embed.weight [129280, 5120] BF16; streamable via -embd / embed_stream_from_disk: true)
+  engram_disk           :  194.555 GiB   (layers.{1,14}.engram.embed.{weight,scale}; streamed from NVMe SSD, 0 GiB resident)
+  mtp_layers_40_42      :    5.220 GiB   (3-layer DSpark MTP drafter)
+  text_trunk_0_39       :  102.977 GiB   (40-layer CED/MoE backbone + lm_head; irreducible resident weights)
+  vision                :    0.767 GiB   (optional 32-layer BF16 vision tower)
+  TOTAL_NON_ENGRAM      :  110.198 GiB
+  TEXT_WITH_MTP         :  109.431 GiB
+  TEXT_NO_MTP           :  104.210 GiB
+  TEXT_NO_MTP_EMBD      :  102.977 GiB
+
+Host gx10-fe09 UMA Headroom & Guard Receipts:
+  MemTotal              :  119.63 GiB
+  Pre-load MemAvailable :  111.48 - 111.84 GiB (desktop GUI Xorg/gnome-shell/firefox + OS/session ~7.8-8.1 GiB; SwapUsed=0.00 GiB)
+  Safe budget (>=5 GiB) :  106.48 - 106.84 GiB
+
+Guarded Live Load Receipts (all 0.00 GiB host/cgroup swap):
+  1. 8K Q4 + MTP (evidence/quick_test_script.json):
+       Weights=109.431 GiB -> aborted during weight load at MemAvailable=2.39 GiB (min 2.32 GiB, self RSS 3.51 GiB).
+  2. 8K Q4 --no-mtp --embed-disk (evidence/quick_test_no_mtp_embd.json):
+       Weights=102.977 GiB -> loaded all 40 layers, aborted at warmup at MemAvailable=4.02 GiB (min 3.98 GiB, self RSS 2.17 GiB; ~107.70 GiB total UMA).
+  3. 8K Q4 --no-mtp --embed-disk --no-warmup (evidence/quick_test_8k_q4_nomtp_embd_nw.json):
+       Weights=102.977 GiB -> loaded all 40 layers + reached tokenizer load, aborted at MemAvailable=3.79 GiB (min 3.79 GiB, self RSS 2.16 GiB; ~108.05 GiB total UMA).
+
+Conclusion:
+  Minimum irreducible full-model load footprint (~108.05 GiB UMA) exceeds the 106.84 GiB budget required to preserve >= 5.0 GiB MemAvailable on this GUI-resident host (~111.84 GiB pre-load available).
+  Stopping desktop GUI (gdm3/firefox) reclaims ~4-5 GiB (raising pre-load MemAvailable to ~116-117 GiB), which admits --no-mtp --embed-disk with >= 5 GiB free and admits 16K Q4 + MTP + --embed-disk (~113 GiB peak) with ~3-4 GiB free.

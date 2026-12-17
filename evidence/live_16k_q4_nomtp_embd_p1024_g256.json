@@ -1,0 +1,110 @@
+{
+  "status": "measured",
+  "meta": {
+    "model_dir": "/home/sxuf/models/DeepSeek-V4.1-Flash-1214-EXL3-1.60bpw",
+    "max_seq_len": 16384,
+    "k_bits": 4,
+    "v_bits": 4,
+    "chunk_size": 512,
+    "prompt_tokens_target": 1024,
+    "max_new_tokens": 256,
+    "temperature": 1.0,
+    "top_p": 0.95,
+    "seed": 42,
+    "use_mtp": false,
+    "vision": false,
+    "no_warmup": true,
+    "exllamav3_version": "1.7.4",
+    "torch_version": "2.14.1+cu130",
+    "cuda_version": "13.0"
+  },
+  "engram_check": {
+    "engram_tables_checked": 2,
+    "tables": [
+      {
+        "key": "layers.1.engram.embed",
+        "mode": "fp16_disk",
+        "on_disk": true,
+        "scale_on_disk": true,
+        "ram_cache_cap": 0
+      },
+      {
+        "key": "layers.14.engram.embed",
+        "mode": "fp16_disk",
+        "on_disk": true,
+        "scale_on_disk": true,
+        "ram_cache_cap": 0
+      }
+    ]
+  },
+  "metrics": {
+    "load_time_s": 47.3125,
+    "ttft_s": 5.3134,
+    "prompt_tokens": 1024,
+    "cached_tokens": 0,
+    "prefill_tokens_uncached": 1024,
+    "time_prefill_s": 3.8396,
+    "prefill_tps": 266.695,
+    "generated_tokens": 256,
+    "time_generate_s": 14.9989,
+    "decode_tps": 17.068,
+    "eos_reason": "max_new_tokens",
+    "mtp_accepted": 0,
+    "mtp_rejected": 0,
+    "mtp_drafted": 0,
+    "mtp_acceptance_pct": null,
+    "mtp_rounds": 0,
+    "cuda_alloc_gib": 104.0066,
+    "cuda_peak_allocated_gib": 104.1565,
+    "cuda_peak_reserved_gib": 104.2734
+  },
+  "meminfo_pre_load": {
+    "MemTotal": 119.63103485107422,
+    "MemFree": 107.38633346557617,
+    "MemAvailable": 112.6352767944336,
+    "Buffers": 0.7502250671386719,
+    "Cached": 4.978206634521484,
+    "SwapCached": 0.0,
+    "SwapTotal": 15.999996185302734,
+    "SwapFree": 15.999996185302734,
+    "SwapUsed": 0.0
+  },
+  "meminfo_post_load": {
+    "MemTotal": 119.63103485107422,
+    "MemFree": 3.1173782348632812,
+    "MemAvailable": 4.8646392822265625,
+    "Buffers": 0.07384490966796875,
+    "Cached": 2.5407066345214844,
+    "SwapCached": 0.0,
+    "SwapTotal": 15.999996185302734,
+    "SwapFree": 15.999996185302734,
+    "SwapUsed": 0.0
+  },
+  "meminfo_post_run": {
+    "MemTotal": 119.63103485107422,
+    "MemFree": 2.6688690185546875,
+    "MemAvailable": 4.174228668212891,
+    "Buffers": 0.0791168212890625,
+    "Cached": 2.2935714721679688,
+    "SwapCached": 0.0,
+    "SwapTotal": 15.999996185302734,
+    "SwapFree": 15.999996185302734,
+    "SwapUsed": 0.0
+  },
+  "memory_guard": {
+    "min_avail_gib_threshold": 2.0,
+    "max_swap_delta_gib_threshold": 0.5,
+    "breach_seconds_threshold": 3.0,
+    "baseline_mem_available_gib": 112.6353,
+    "baseline_swap_used_gib": 0.0,
+    "baseline_cgroup_swap_gib": 0.0,
+    "min_mem_available_gib": 3.9875,
+    "max_page_cache_gib": 55.4831,
+    "max_swap_used_gib": 0.0,
+    "max_swap_delta_gib": 0.0,
+    "max_cgroup_swap_gib": 0.0,
+    "max_self_rss_gib": 2.4538,
+    "samples": 263
+  },
+  "generated_text": "The user is presenting a log that repeats telemetry. The bottleneck: unified memory 119.7 GiB usable, backbone resident 109.29 GiB, leaving ~10.41 GiB headroom for KV cache, drafter, Engram buffers, etc. On GB10 unified memory, PyTorch/CUDA tensors and the CUDA context eat memory. Also repeated telemetry suggests duplicate polling / no deduplication. Need concise Python fix.\n\nLet's compute: 119.7 - 109.29 = 10.41 GiB headroom. CSA2 MLA KV cache + 3-layer MTP drafter + FP8 Engram shards streamed from NVMe (they may be buffered into memory transiently) + CUDA allocator overhead/context (~several GB). That's tight. Also note the telemetry lines are repeated 13 times (truncated), suggesting a polling loop that logs every iteration without dedup/state change.\n\nBottleneck: memory headroom exhaustion / fragmentation on unified memory; plus redundant telemetry logging. Fix: reduce resident backbone footprint, cap KV cache, batch stream Engram shards with bounded buffer, deduplicate telemetry logging, and use explicit memory guard.\n\nLet"
+}

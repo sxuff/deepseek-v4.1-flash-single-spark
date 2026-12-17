@@ -1,0 +1,79 @@
+{
+  "prefill": {
+    "4k": {
+      "target": 4096,
+      "prompt_tokens": 5604,
+      "cached_tokens": 0,
+      "ttft_s": 5.3381,
+      "prefill_tps": 1049.8,
+      "completion_tokens": 14
+    },
+    "8k": {
+      "target": 8192,
+      "prompt_tokens": 10976,
+      "cached_tokens": 1,
+      "ttft_s": 10.2279,
+      "prefill_tps": 1073.14,
+      "completion_tokens": 13
+    },
+    "16k": {
+      "target": 16384,
+      "prompt_tokens": 21987,
+      "cached_tokens": 1,
+      "ttft_s": 19.8318,
+      "prefill_tps": 1108.67,
+      "completion_tokens": 13
+    },
+    "64k": {
+      "target": 65536,
+      "prompt_tokens": 87854,
+      "cached_tokens": 1,
+      "ttft_s": 80.4951,
+      "prefill_tps": 1091.42,
+      "completion_tokens": 14
+    },
+    "128k": {
+      "target": 131072,
+      "prompt_tokens": 176921,
+      "cached_tokens": 1,
+      "ttft_s": 165.0193,
+      "prefill_tps": 1072.12,
+      "completion_tokens": 14
+    }
+  },
+  "niah": {
+    "32k": {
+      "pass": true,
+      "expected": "ALPHA-7392-COBALT",
+      "prompt_tokens": 43885,
+      "cached_tokens": 1,
+      "ttft_s": 41.0983,
+      "prefill_tps": 1067.8,
+      "decode_tps": 44.04,
+      "completion_tokens": 72,
+      "content": "\"ALPHA-7392-COBALT\""
+    },
+    "64k": {
+      "pass": true,
+      "expected": "ORION-4819-QUARTZ",
+      "prompt_tokens": 87922,
+      "cached_tokens": 1,
+      "ttft_s": 80.864,
+      "prefill_tps": 1087.28,
+      "decode_tps": 41.99,
+      "completion_tokens": 98,
+      "content": "ORION-4819-QUARTZ"
+    },
+    "128k": {
+      "pass": true,
+      "expected": "ZENITH-9054-AMBER",
+      "prompt_tokens": 176043,
+      "cached_tokens": 1,
+      "ttft_s": 161.3802,
+      "prefill_tps": 1090.86,
+      "decode_tps": 44.13,
+      "completion_tokens": 81,
+      "content": "ZENITH-9054-AMBER"
+    }
+  }
+}

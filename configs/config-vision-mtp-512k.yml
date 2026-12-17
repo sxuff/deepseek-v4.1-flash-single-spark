@@ -1,0 +1,74 @@
+# Production Single-DGX-Spark (GB10, 119.63 GiB UMA) tabbyAPI Config
+# Model : tekosML/DeepSeek-V4.1-Flash-1214-EXL3-1.60bpw (MIT, ExLlamaV3 >= 1.7.4 + GB10 Spark opt patch)
+# Stack : Trunk (348/384 GPU-resident experts + 36 coldest NVMe-LRU) + BF16 Vision (0.77 GiB)
+#         + Calibrated 3-layer DSpark MTP (5.22 GiB) + 512K Q8 DSA KV Cache (4 concurrent slots)
+# Disk  : embed_tokens (1.23 GiB) + FP8 Engram tables (194.56 GiB) + 36 cold experts/layer streamed from NVMe
+# Safety: 0 B swap, ~4.8 GiB MemAvailable loaded, >= 1.3 GiB MemAvailable through 128K NIAH
+
+network:
+  host: 0.0.0.0
+  port: 5000
+  web_ui: true
+  disable_auth: true
+  allowed_origins: ["*"]
+  api_servers: ["OAI"]
+  sse_ping_interval: 15
+
+logging:
+  log_prompt: false
+  log_generation_params: false
+  log_requests: false
+  log_live_status: true
+
+model:
+  model_dir: /home/sxuf/models
+  model_name: DeepSeek-V4.1-Flash-1214-EXL3-1.60bpw
+  backend: exllamav3
+  max_seq_len: 524288
+  cache_size: 524288
+  cache_mode: Q8
+  chunk_size: 4096
+  max_batch_size: 4
+  recurrent_checkpoint_interval: 4096
+  recurrent_checkpoint_interval_pp: 32768
+  autosplit_reserve: [96]
+  output_chunking: true
+  warmup: false
+  vision: true
+  vision_offload: false
+  ngram_ram: false
+  embed_stream_from_disk: true
+  reasoning: true
+  reasoning_start_token: "<think>"
+  reasoning_end_token: "</think>"
+  start_in_reasoning: auto
+  tool_calls_in_reasoning: true
+  tool_format: deepseek_v41
+
+draft_model:
+  draft_mode: mtp
+  draft_cache_mode: Q8
+  dynamic_draft: true
+  draft_confidence: 0.25
+  sparse_draft_head: 16384
+  draft_max_rows: 12
+  hybrid_draft_tokens: 0
+
+sampling:
+  override_preset: null
+  temperature:
+    override: 1.0
+    force: false
+  top_p:
+    override: 0.95
+    force: false
+
+memory:
+  sysmem_recurrent_cache: 256
+  sysmem_kv_cache: 0
+  # Image embedding cache in RAM (512 MiB holds dozens of encoded images across multi-turn chats)
+  sysmem_multimodal_cache: 512
+  cuda_malloc_async: false
+
+developer:
+  unsafe_launch: false

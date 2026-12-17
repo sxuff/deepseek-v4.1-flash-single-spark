@@ -1,0 +1,11 @@
+ -- Loading /home/sxuf/models/DeepSeek-V4.1-Flash-1214-EXL3-1.60bpw
+
+ -- Loading tokenizer...
+
+[37;1mYou are a helpful AI assistant.[0m
+
+[34;1mAssistant: [0mOK — DeepSeek Engram is a memory-lookup mechanism that lets DeepSeek models retrieve stored factual associations efficiently, acting like a lookup table that supplements the model's learned representations.
+
+Context: [32;1m28[0m new tokens at [32;1m6.59[0m t/s - [32;1m0[0m tokens cached - Generate: [32;1m39[0m tokens at [32;1m21.99[0m t/s
+[32;1m
+Info: [0mExiting

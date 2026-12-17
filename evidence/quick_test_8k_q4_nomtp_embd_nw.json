@@ -1,0 +1,48 @@
+{
+  "status": "safety_aborted",
+  "reason": "Sustained memory safety breach (3.01s): MemAvailable=3.79GiB < 5.00GiB",
+  "meta": {
+    "model_dir": "/home/sxuf/models/DeepSeek-V4.1-Flash-1214-EXL3-1.60bpw",
+    "max_seq_len": 8192,
+    "k_bits": 4,
+    "v_bits": 4,
+    "chunk_size": 512,
+    "prompt_tokens_target": 256,
+    "max_new_tokens": 128,
+    "temperature": 1.0,
+    "top_p": 0.95,
+    "seed": 42,
+    "use_mtp": false,
+    "vision": false,
+    "no_warmup": true,
+    "exllamav3_version": "1.7.4",
+    "torch_version": "2.14.1+cu130",
+    "cuda_version": "13.0"
+  },
+  "memory_guard": {
+    "min_avail_gib_threshold": 5.0,
+    "max_swap_delta_gib_threshold": 2.0,
+    "breach_seconds_threshold": 3.0,
+    "baseline_mem_available_gib": 111.8416,
+    "baseline_swap_used_gib": 0.0,
+    "baseline_cgroup_swap_gib": 0.0,
+    "min_mem_available_gib": 3.7877,
+    "max_page_cache_gib": 53.3969,
+    "max_swap_used_gib": 0.0,
+    "max_swap_delta_gib": 0.0,
+    "max_cgroup_swap_gib": 0.0,
+    "max_self_rss_gib": 2.1579,
+    "samples": 188
+  },
+  "meminfo_at_abort": {
+    "MemTotal": 119.63103485107422,
+    "MemFree": 4.140567779541016,
+    "MemAvailable": 3.787670135498047,
+    "Buffers": 0.002620697021484375,
+    "Cached": 0.3926582336425781,
+    "SwapCached": 0.0,
+    "SwapTotal": 15.999996185302734,
+    "SwapFree": 15.999996185302734,
+    "SwapUsed": 0.0
+  }
+}

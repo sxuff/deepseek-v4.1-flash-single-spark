@@ -1,0 +1,110 @@
+{
+  "status": "measured",
+  "meta": {
+    "model_dir": "/home/sxuf/models/DeepSeek-V4.1-Flash-1214-EXL3-1.60bpw",
+    "max_seq_len": 8192,
+    "k_bits": 4,
+    "v_bits": 4,
+    "chunk_size": 512,
+    "prompt_tokens_target": 128,
+    "max_new_tokens": 64,
+    "temperature": 1.0,
+    "top_p": 0.95,
+    "seed": 42,
+    "use_mtp": false,
+    "vision": false,
+    "no_warmup": true,
+    "exllamav3_version": "1.7.4",
+    "torch_version": "2.14.1+cu130",
+    "cuda_version": "13.0"
+  },
+  "engram_check": {
+    "engram_tables_checked": 2,
+    "tables": [
+      {
+        "key": "layers.1.engram.embed",
+        "mode": "fp16_disk",
+        "on_disk": true,
+        "scale_on_disk": true,
+        "ram_cache_cap": 0
+      },
+      {
+        "key": "layers.14.engram.embed",
+        "mode": "fp16_disk",
+        "on_disk": true,
+        "scale_on_disk": true,
+        "ram_cache_cap": 0
+      }
+    ]
+  },
+  "metrics": {
+    "load_time_s": 46.4371,
+    "ttft_s": 4.2674,
+    "prompt_tokens": 128,
+    "cached_tokens": 0,
+    "prefill_tokens_uncached": 128,
+    "time_prefill_s": 1.7184,
+    "prefill_tps": 74.487,
+    "generated_tokens": 64,
+    "time_generate_s": 5.2619,
+    "decode_tps": 12.163,
+    "eos_reason": "max_new_tokens",
+    "mtp_accepted": 0,
+    "mtp_rejected": 0,
+    "mtp_drafted": 0,
+    "mtp_acceptance_pct": null,
+    "mtp_rounds": 0,
+    "cuda_alloc_gib": 103.992,
+    "cuda_peak_allocated_gib": 103.9923,
+    "cuda_peak_reserved_gib": 104.0625
+  },
+  "meminfo_pre_load": {
+    "MemTotal": 119.63103485107422,
+    "MemFree": 110.7536392211914,
+    "MemAvailable": 112.66560363769531,
+    "Buffers": 0.16402435302734375,
+    "Cached": 2.383331298828125,
+    "SwapCached": 0.0,
+    "SwapTotal": 15.999996185302734,
+    "SwapFree": 15.999996185302734,
+    "SwapUsed": 0.0
+  },
+  "meminfo_post_load": {
+    "MemTotal": 119.63103485107422,
+    "MemFree": 2.998516082763672,
+    "MemAvailable": 4.921772003173828,
+    "Buffers": 0.14196014404296875,
+    "Cached": 2.4682350158691406,
+    "SwapCached": 0.0,
+    "SwapTotal": 15.999996185302734,
+    "SwapFree": 15.999996185302734,
+    "SwapUsed": 0.0
+  },
+  "meminfo_post_run": {
+    "MemTotal": 119.63103485107422,
+    "MemFree": 2.8699913024902344,
+    "MemAvailable": 4.570259094238281,
+    "Buffers": 0.14214324951171875,
+    "Cached": 2.24566650390625,
+    "SwapCached": 0.0,
+    "SwapTotal": 15.999996185302734,
+    "SwapFree": 15.999996185302734,
+    "SwapUsed": 0.0
+  },
+  "memory_guard": {
+    "min_avail_gib_threshold": 2.0,
+    "max_swap_delta_gib_threshold": 2.0,
+    "breach_seconds_threshold": 3.0,
+    "baseline_mem_available_gib": 112.6656,
+    "baseline_swap_used_gib": 0.0,
+    "baseline_cgroup_swap_gib": 0.0,
+    "min_mem_available_gib": 4.5703,
+    "max_page_cache_gib": 54.2731,
+    "max_swap_used_gib": 0.0,
+    "max_swap_delta_gib": 0.0,
+    "max_cgroup_swap_gib": 0.0,
+    "max_self_rss_gib": 2.4107,
+    "samples": 210
+  },
+  "generated_text": "The user is asking about benchmarking DeepSeek-V4.1-Flash on a DGX Spark (GB10). The log excerpt is truncated/incomplete: \"resident EXL3-1.60bpw backbone 109\" — presumably 109 GiB of the 119.7 GiB usable memory."
+}
