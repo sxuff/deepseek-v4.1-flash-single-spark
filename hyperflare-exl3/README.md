@@ -12,9 +12,9 @@ Production single-node **`v2`** deployment of [`tekosML/DeepSeek-V4.1-Flash-1214
 - **Parked Engram Disk Reader Threads (PR `#1351`):**
   - Eliminates per-batch SSD reader wake/join jitter in `helios/src/engram/reader.rs`, slashing `×2–×4` concurrent TTFT by **`40%–76%`** while boosting concurrent decode throughput up to **`+38.7%`**.
 
-> **Real-time 1080p 60fps capture (`v1` live demo)** ([`assets/dsv41-hyperflare-exl3-live.mp4`](assets/dsv41-hyperflare-exl3-live.mp4) · [`assets/dsv41-hyperflare-exl3-live.json`](assets/dsv41-hyperflare-exl3-live.json)): **`67.65 tok/s`** avg / **`82.33 tok/s`** peak (`622` tokens in `9.18 s`, `738 ms` TTFT, DSpark MTP-3) streamed live from pure-Rust `flare run` on 1× GB10.
+> **Real-time 1080p capture (`v2` live coding demo)** ([`assets/dsv41-hyperflare-exl3-v2-live.mp4`](assets/dsv41-hyperflare-exl3-v2-live.mp4) · [`assets/dsv41-hyperflare-exl3-v2-live.json`](assets/dsv41-hyperflare-exl3-v2-live.json)): **`73.8 tok/s`** mean / **`115.0 tok/s`** peak (`900` tokens in `12.48 s`, `296 ms` TTFT, `0 B` swap) streamed live from pure-Rust `flare run` on 1× GB10 (`TaskManager` refactor hits **`96.0 tok/s`** mean / **`106.9 tok/s`** peak vs `v1`'s `67.65 / 82.33`).
 >
-> ![Live 1080p60 Capture — 67.6 tok/s avg / 82.3 tok/s peak](assets/dsv41-hyperflare-exl3-live.png)
+> ![Live 1080p Capture — 73.8 tok/s mean / 115.0 tok/s peak](assets/dsv41-hyperflare-exl3-v2-live.png)
 
 ---
 
@@ -143,6 +143,6 @@ python3 scripts/bench_v2.py --suite all --tag verify --out /tmp/v2_verify.json
 - **Peak 4-slot prose aggregate (`80.40 tok/s` prose ×4, `51.19 tok/s` coding ×1 greedy):** `SCHEDULER_POLICY=throughput EMBEDDING_TABLE_CACHE_SIZE=512M`.
 - **Peak single-user / 2-user speed + huge KV (`40.80 tok/s` prose ×1, `60.80 tok/s` prose ×2, `52.31 tok/s` coding ×1, `1.85M` KV tokens, `437` prefix slots):**
   `EMBEDDING_TABLE_CACHE_SIZE=1G CONCURRENCY=2 MEMORY_LIMIT=113G bash serve_flare.sh`
-  *(Setting `CONCURRENCY=2` avoids `flare run`'s automatic 4→2 KV fallback reload and boots in ~28 s instead of ~58 s.)*
+  *(Passes `--max-concurrency 2`, avoiding `flare run`'s automatic 4→2 KV fallback reload so cold boot stays ~28 s instead of ~58 s.)*
 - **More OS headroom (`~2.4 GiB` free):** `MEMORY_LIMIT=112G EMBEDDING_TABLE_CACHE_SIZE=256M`.
 - **Note on `FLARE_PREFILL_PRIORITY`:** Leave unset (default `1.0`) for multi-stream serving; higher values starve concurrent request admission.

@@ -8,9 +8,9 @@ Production single-node deployment recipes for [`tekosML/DeepSeek-V4.1-Flash-1214
 > - **Up to `80.40 tok/s` prose ×4 (`+29.8%` vs `v1`) and `96.12 tok/s` coding ×4 (`+38.7%` vs `v1`), with `40%–76%` lower concurrent TTFT**
 > - **`1,548–1,761 tok/s` flat cold uncached prefill across `4K–128K`** (`1,753 tok/s` at 128K), **`1.18M–1.85M` KV tokens**, **10/10 quality gates PASS**, **`0 B` swap**
 >
-> Real-time 1080p 60fps capture (`v1` live demo: [`dsv41-hyperflare-exl3-live.mp4`](hyperflare-exl3/assets/dsv41-hyperflare-exl3-live.mp4) · [`dsv41-hyperflare-exl3-live.json`](hyperflare-exl3/assets/dsv41-hyperflare-exl3-live.json)): **`67.65 tok/s`** avg / **`82.33 tok/s`** peak (`622` tokens in `9.18 s`, `738 ms` TTFT, 3-layer DSpark MTP).
+> Real-time 1080p capture (`v2` live coding demo: [`dsv41-hyperflare-exl3-v2-live.mp4`](hyperflare-exl3/assets/dsv41-hyperflare-exl3-v2-live.mp4) · [`dsv41-hyperflare-exl3-v2-live.json`](hyperflare-exl3/assets/dsv41-hyperflare-exl3-v2-live.json)): **`73.8 tok/s`** mean / **`115.0 tok/s`** peak (`900` tokens in `12.48 s`, `296 ms` TTFT, `0 B` swap; `TaskManager` refactor hits **`96.0 tok/s`** mean / **`106.9 tok/s`** peak vs `v1`'s `67.65 / 82.33`).
 >
-> ![DeepSeek-V4.1-Flash HyperFlare EXL3 Live Capture — 67.6 tok/s avg / 82.3 tok/s peak](hyperflare-exl3/assets/dsv41-hyperflare-exl3-live.png)
+> ![DeepSeek-V4.1-Flash HyperFlare EXL3 v2 Live Capture — 73.8 tok/s mean / 115.0 tok/s peak](hyperflare-exl3/assets/dsv41-hyperflare-exl3-v2-live.png)
 
 ---
 

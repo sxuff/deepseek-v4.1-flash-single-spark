@@ -1,0 +1,23 @@
+{
+  "model": "DeepSeek-V4.1-Flash-1214-EXL3-1.60bpw",
+  "recipe": "hyperflare-exl3-v2",
+  "prompt": "Lock-free SPSC RingBuffer + SlidingWindowRateLimiter + self-test harness in Python",
+  "total_tokens": 900,
+  "avg_tok_s": 73.81,
+  "peak_tok_s": 115.0,
+  "ttft_ms": 296.3,
+  "decode_s": 12.18,
+  "total_s": 12.48,
+  "swap_bytes": 0,
+  "usage": {
+    "prompt_tokens": 78,
+    "completion_tokens": 900,
+    "total_tokens": 978,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    }
+  }
+}

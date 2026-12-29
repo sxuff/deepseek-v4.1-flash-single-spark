@@ -47,7 +47,7 @@ if [[ -n "$MEMORY_LIMIT" ]]; then
   CMD+=(--memory-limit "$MEMORY_LIMIT")
 fi
 if [[ -n "$CONCURRENCY" ]]; then
-  CMD+=(--concurrency "$CONCURRENCY")
+  CMD+=(--max-concurrency "$CONCURRENCY")
 fi
 if [[ -n "${EXTRA_FLARE_ARGS:-}" ]]; then
   # shellcheck disable=SC2206
