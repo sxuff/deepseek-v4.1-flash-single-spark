@@ -1,9 +1,9 @@
 diff --git a/hyperflare_recipes/components/deepseek_vision.py b/hyperflare_recipes/components/deepseek_vision.py
-index 8ccac15..66003e0 100644
+index 08ce25d..03cd99a 100644
 --- a/hyperflare_recipes/components/deepseek_vision.py
 +++ b/hyperflare_recipes/components/deepseek_vision.py
-@@ -10,7 +10,7 @@ import torch
- import torch.nn.functional as F
+@@ -14,7 +14,7 @@ import triton
+ import triton.language as tl
  
  from ignition.components.vision_delivery import PreparedFeaturePublication
 -from hyperflare_recipes.components.linear import UnquantizedProjection
@@ -11,13 +11,13 @@ index 8ccac15..66003e0 100644
  from hyperflare_recipes.components.mlp import MLPScratch, PreparedMLP
  from hyperflare_recipes.components.rms_norm import PreparedRMSNorm
  from hyperflare_recipes.components.varlen_attention import PreparedVarlenAttention
-@@ -100,13 +100,25 @@ class PreparedVision:
-         cu = torch.zeros(2, dtype=torch.int32, device=device)
+@@ -328,13 +328,25 @@ class PreparedVision:
+             bound = self._prepare_staging(weights, scratch, {} if examples is None else examples)
  
          def project(key, source, out):
 -            return UnquantizedProjection(
-+            w = weights[key + ".weight"]
-+            bias = weights.get(key + ".bias")
++            w = bound[key + ".weight"]
++            bias = bound.get(key + ".bias")
 +            if isinstance(w, torch.Tensor):
 +                return UnquantizedProjection(
 +                    source,
@@ -29,17 +29,17 @@ index 8ccac15..66003e0 100644
 +                ).functional(session=session)
 +            return QuantizedProjection(
                  source,
--                weights[key + ".weight"],
+-                bound[key + ".weight"],
 +                w,
                  out,
--                bias=weights.get(key + ".bias"),
+-                bias=bound.get(key + ".bias"),
 +                bias=bias,
                  session=session,
                  name=name + "." + key,
 +                workspace=workspace,
              ).functional(session=session)
  
-         self.patch = project("vision.patch_embed.proj", scratch.patches, scratch.residual)
+         # Isolate staging scratch slots from the outer checkpoint NumericStorage;
 diff --git a/hyperflare_recipes/components/embedding.py b/hyperflare_recipes/components/embedding.py
 index 4097dd8..20136d5 100644
 --- a/hyperflare_recipes/components/embedding.py
@@ -137,10 +137,10 @@ index 4097dd8..20136d5 100644
          if output is None:
              shape, stride, dtype = self.output_layout
 diff --git a/hyperflare_recipes/components/moe.py b/hyperflare_recipes/components/moe.py
-index e204c6f..8703626 100644
+index 5ce3a9f..7e10909 100644
 --- a/hyperflare_recipes/components/moe.py
 +++ b/hyperflare_recipes/components/moe.py
-@@ -119,18 +119,29 @@ def record_routed_expert_tensors(experts) -> None:
+@@ -158,32 +158,42 @@ def record_routed_expert_tensors(experts) -> None:
              tensor = getattr(representation.value, field, None)
              if tensor is not None and not tensor.is_meta:
                  record_numeric_tensor(tensor)
@@ -149,43 +149,70 @@ index e204c6f..8703626 100644
 -                lut_e4m3_direct_table_resident,
 -                lut_e4m3_value_table_resident,
 -            )
--
--            for lut in (
--                lut_e4m3_direct_table_resident(impl.device),
--                lut_e4m3_value_table_resident(impl.device),
 +        trellis_state = getattr(representation.value, "trellis", None)
 +        if trellis_state is not None:
 +            for field in (
 +                "gate_suh", "up_suh", "intermediate_rotations",
 +                "intermediate_sign_table", "intermediate_sign_patterns",
 +                "down_svh", "fc1_trellis_pair_modes", "fc2_trellis_pair_modes",
-             ):
--                if lut is not None and not lut.is_meta:
--                    record_numeric_tensor(lut)
++            ):
 +                tensor = getattr(trellis_state, field, None)
 +                if tensor is not None and not tensor.is_meta:
 +                    record_numeric_tensor(tensor)
-+            dev = getattr(impl, "device", getattr(experts, "device", None))
-+            if dev is not None and getattr(trellis_state, "codebook", "lut_e4m3") == "lut_e4m3":
++            if getattr(trellis_state, "codebook", "lut_e4m3") == "lut_e4m3":
 +                from b12x.quantization import (
 +                    lut_e4m3_direct_table_resident,
 +                    lut_e4m3_value_table_resident,
 +                )
-+
-+                for lut in (
-+                    lut_e4m3_direct_table_resident(dev),
-+                    lut_e4m3_value_table_resident(dev),
-+                ):
-+                    if lut is not None and not lut.is_meta:
-+                        record_numeric_tensor(lut)
+ 
+-            device = getattr(experts, "device", None)
+-            if device is None:
+-                device = getattr(impl, "device", None)
+-            if device is None:
+-                for tensor in (
+-                    getattr(impl, "w1_fp4", None),
+-                    getattr(impl, "w2_fp4", None),
+-                    getattr(representation.value, "w13_scale", None),
+-                    getattr(representation.value, "w2_scale", None),
+-                ):
+-                    if tensor is not None:
+-                        device = tensor.device
+-                        break
+-            if device is not None and torch.device(device).type != "meta":
+-                for lut in (
+-                    lut_e4m3_direct_table_resident(device),
+-                    lut_e4m3_value_table_resident(device),
+-                ):
+-                    if lut is not None and not lut.is_meta:
+-                        record_numeric_tensor(lut)
++                device = getattr(experts, "device", None)
++                if device is None:
++                    device = getattr(impl, "device", None)
++                if device is None:
++                    for tensor in (
++                        getattr(impl, "w1_fp4", None),
++                        getattr(impl, "w2_fp4", None),
++                        getattr(representation.value, "w13_scale", None),
++                        getattr(representation.value, "w2_scale", None),
++                    ):
++                        if tensor is not None:
++                            device = tensor.device
++                            break
++                if device is not None and torch.device(device).type != "meta":
++                    for lut in (
++                        lut_e4m3_direct_table_resident(device),
++                        lut_e4m3_value_table_resident(device),
++                    ):
++                        if lut is not None and not lut.is_meta:
++                            record_numeric_tensor(lut)
      decoder = getattr(impl, "nvfp4_csf", None)
      if decoder is not None:
          for plane in (decoder.first, decoder.second):
 diff --git a/hyperflare_recipes/recipes/deepseek41/attention.py b/hyperflare_recipes/recipes/deepseek41/attention.py
-index 47f948b..fd779ba 100644
+index 9f81420..4aeb7c8 100644
 --- a/hyperflare_recipes/recipes/deepseek41/attention.py
 +++ b/hyperflare_recipes/recipes/deepseek41/attention.py
-@@ -689,6 +689,61 @@ class PreparedBF16GroupedOutputProjection:
+@@ -2891,6 +2891,69 @@ class PreparedBF16GroupedOutputProjection:
          return self.wo_b(mid)
  
  
@@ -226,14 +253,22 @@ index 47f948b..fd779ba 100644
 +        )
 +        self.plan = self.wo_b.plan
 +
-+    def functional(self, *, session):
++    def supports_prequantized(self) -> bool:
++        return False
++
++    def supports_split_wo_ab(self, *, prequantized: bool = False) -> bool:
++        del prequantized
++        return False
++
++    def functional(self, *, session, release_weight=False):
++        del release_weight
 +        for proj in self.wo_a:
 +            proj.functional(session=session)
 +        self.wo_b.functional(session=session)
 +        return self
 +
-+    def __call__(self, source, *, positions=None, cos_sin_cache=None):
-+        del positions
++    def __call__(self, source, *, positions=None, cos_sin_cache=None, pad_rows=None, weights=None):
++        del positions, pad_rows, weights
 +        x = source.clone() if self.angles is not None else source
 +        if self.angles is not None:
 +            self.angles.apply(x, cos_sin_cache, inverse=True)
@@ -247,43 +282,46 @@ index 47f948b..fd779ba 100644
  def _should_use_request_page_table(
      *,
      mode: str,
-@@ -970,7 +1025,11 @@ class PreparedAttention:
-             self.window_norm = (PreparedRMSNorm(scratch.projected[:prefix_tokens, 1280:], weights["kv_norm"],
-                 scratch.window_values[:prefix_tokens], eps=self.eps, session=session, name=name + ".kv_norm")
-                 if self.norm_quant is None else None)
--        if isinstance(output_weight, dict):
-+        if isinstance(output_weight, dict) and "wo_a_nvfp4" in output_weight:
+@@ -3588,6 +3651,12 @@ class PreparedAttention:
+             for packed in (getattr(output_weight, "wo_a", None), getattr(output_weight, "wo_b", None)):
+                 if packed is not None and getattr(packed, "values", None) is not None:
+                     record_numeric_tensor(packed.values)
++        elif isinstance(output_weight, dict) and "wo_a_nvfp4" in output_weight:
 +            self.output_projection = PreparedNVFP4GroupedOutputProjection(
 +                attended_buf, output_weight, scratch.output[:mla_tokens],
-+                session=session, name=name + ".output", workspace=workspace, angles=self.angles)
-+        elif isinstance(output_weight, dict):
++                session=session, name=name + ".output", workspace=workspace, angles=self.angles,
++            )
++            self._want_mxfp8_wo = False
+         elif isinstance(output_weight, dict):
              self.output_projection = PreparedBF16GroupedOutputProjection(
                  attended_buf, output_weight, scratch.output[:mla_tokens],
-                 session=session, name=name + ".output", angles=self.angles)
-@@ -1168,26 +1227,37 @@ class PreparedAttention:
- 
-     def _finalize_standalone_rope(self):
+@@ -4252,9 +4321,12 @@ class PreparedAttention:
+             and self.output_projection.supports_prequantized()
+         )
          q_b = self.projections["q_b"]
-+        q_b_is_mxfp8 = isinstance(q_b, QuantizedProjection) and isinstance(
++        q_b_is_mxfp8 = _is_quantized_projection(q_b) and isinstance(
 +            getattr(q_b.weight, "weight", None), mxfp8.MXFP8Rows
 +        )
-         if (not self.row_shard_attention and self.shard_rows is None
-                 and self.concurrent_query is None
-                 and self.angles is not None and self.angles.split
--                and isinstance(q_b, QuantizedProjection)
+         if (not self.row_shard_attention and self.shard_rows is None and not self.mla_fused_q_rope
+                 and self.concurrent_query is None and self.angles is not None and self.angles.split
+-                and _is_quantized_projection(q_b)
 +                and q_b_is_mxfp8
                  and q_b.encoded is None and q_b.encoded_layout is None):
-             self.q_b_fused_rope = register_tc_gemv_rope(q_b.plan, head_dim=512, rope_dim=64)
-         if (not self.q_b_fused_rope and self.concurrent_query is None
-                 and self.angles is not None and self.angles.split
--                and isinstance(q_b, QuantizedProjection)):
+             ensure_persistent_flags(q_b)
+             self.q_b_fused_rope = register_tc_gemv_rope(
+@@ -4262,13 +4334,20 @@ class PreparedAttention:
+             )
+         if (not self.dynamic_weights and not self.q_b_fused_rope and not self.mla_fused_q_rope
+                 and self.concurrent_query is None and self.angles is not None and self.angles.split
+-                and _is_quantized_projection(q_b)):
 +                and q_b_is_mxfp8):
              self.q_b_dense_rope = register_dense_gemm_rope(
-                 q_b.plan, head_dim=512, rope_dim=64, rope_split=True)
+                 q_b.plan, head_dim=512, rope_dim=64, rope_split=True,
+             )
 +        _idx_q = getattr(self, "index_query", None)
 +        idx_is_mxfp8 = (
 +            _idx_q is not None
-+            and isinstance(_idx_q, QuantizedProjection)
++            and _is_quantized_projection(_idx_q)
 +            and isinstance(getattr(_idx_q.weight, "weight", None), mxfp8.MXFP8Rows)
 +        )
          if (not self.row_shard_attention and self.shard_rows is None and self.selectors
@@ -291,209 +329,225 @@ index 47f948b..fd779ba 100644
                  and self.index_angles is not None and self.index_angles.split
 +                and idx_is_mxfp8
                  and self.index_query.encoded is None and self.index_query.encoded_layout is None):
+             ensure_persistent_flags(self.index_query)
              self.index_query_fused_rope = register_tc_gemv_rope(
-                 self.index_query.plan, head_dim=128, rope_dim=64)
+@@ -4278,7 +4357,8 @@ class PreparedAttention:
+             )
          if (not self.index_query_fused_rope and self.selectors
                  and (self.concurrent_query is None or not self.concurrent_query.has_indexer)
 -                and self.index_angles is not None and self.index_angles.split):
 +                and self.index_angles is not None and self.index_angles.split
 +                and idx_is_mxfp8):
              self.index_query_dense_rope = register_dense_gemm_rope(
-                 self.index_query.plan, head_dim=128, rope_dim=64, rope_split=True)
- 
+                 self.index_query.plan, head_dim=128, rope_dim=64, rope_split=True,
+             )
 diff --git a/hyperflare_recipes/recipes/deepseek41/bootstrap.py b/hyperflare_recipes/recipes/deepseek41/bootstrap.py
-index 1ad5803..4cd1986 100644
+index 233e34e..c3dbef2 100644
 --- a/hyperflare_recipes/recipes/deepseek41/bootstrap.py
 +++ b/hyperflare_recipes/recipes/deepseek41/bootstrap.py
-@@ -1661,21 +1661,22 @@ def prepare_rank(snapshot, config, *, rank, group, progress=None, core_storage=N
-         lcm_shards=lcm_shards,
-     )
-     dfly_identity = None
-+    weights = ModelWeights.load(manifest, device, shard=shard, progress=progress,
-+                                dspark=config.dspark and not config.is_dfly2,
-+                                confidence=config.draft_tokens > 0 and not config.is_dfly2,
-+                                expert_scale_compression=config.expert_scale_compression,
-+                                draft_head_quantization=None if config.is_dfly2 else config.draft_head_quantization,
-+                                markov_head_quantization=None if config.is_dfly2 else config.markov_head_quantization,
-+                                vocabulary_parallel_sampling=config.vocabulary_parallel_sampling,
-+                                engram_full_projection=load_engram_full,
-+                                row_shard_attention=config.row_shard_attention,
-+                                tiered_packer=tiered.packer,
-+                                share_expert_slabs=tiered.shares_resident_slabs,
-+                                steering_sidecar=config.steering_sidecar,
-+                                lcm_shards=lcm_shards,
-+                                trellismx_source=tmx_source,
-+                                transient_storage=core_storage)
-     with core_storage.transient():
--        weights = ModelWeights.load(manifest, device, shard=shard, progress=progress,
--                                    dspark=config.dspark and not config.is_dfly2,
--                                    confidence=config.draft_tokens > 0 and not config.is_dfly2,
--                                    expert_scale_compression=config.expert_scale_compression,
--                                    draft_head_quantization=None if config.is_dfly2 else config.draft_head_quantization,
--                                    markov_head_quantization=None if config.is_dfly2 else config.markov_head_quantization,
--                                    vocabulary_parallel_sampling=config.vocabulary_parallel_sampling,
--                                    engram_full_projection=load_engram_full,
--                                    row_shard_attention=config.row_shard_attention,
--                                    tiered_packer=tiered.packer,
--                                    share_expert_slabs=tiered.shares_resident_slabs,
--                                    steering_sidecar=config.steering_sidecar,
--                                    lcm_shards=lcm_shards,
--                                    trellismx_source=tmx_source)
-         if config.is_dfly2:
-             from hyperflare_recipes.components.draft_snapshot import resolve_draft_snapshot
-             from .config import (
-@@ -1729,6 +1730,21 @@ def prepare_rank(snapshot, config, *, rank, group, progress=None, core_storage=N
-         progress("Target head: BF16 checkpoint weights with FP32 accumulation and logits")
-     if progress is not None:
-         progress(f"Resident model tensors: {weights.allocated_bytes / (1 << 30):.3f} GiB per rank")
-+    import sys as _sys
-+    def _bmp(tag, min_avail_gib: float = 0.6):
-+        avail = 0.0
-+        for _l in open("/proc/meminfo"):
-+            if _l.startswith("MemAvailable:"):
-+                avail = int(_l.split()[1]) / (1024 * 1024)
-+        _sys.stderr.write(
-+            f"[BMEM {tag}] torch_alloc={torch.cuda.memory_allocated(device)/(1<<30):.3f}GiB "
-+            f"torch_res={torch.cuda.memory_reserved(device)/(1<<30):.3f}GiB "
-+            f"avail={avail:.2f}GiB\n"
-+        )
-+        _sys.stderr.flush()
-+        if avail < min_avail_gib:
-+            raise MemoryError(f"Safety floor abort at {tag}: MemAvailable={avail:.2f} GiB < {min_avail_gib:.2f} GiB")
-+    _bmp("after_weights_load")
-     sequence = torch.zeros(1, dtype=torch.int64, device=device)
-     frame = torch.zeros(1, dtype=torch.int32, device=device)
-     tables = Tables.prepare(manifest, weights.config, tokens=max(config.prefill_chunk_size, config.decode_tokens),
-@@ -1783,6 +1799,7 @@ def prepare_rank(snapshot, config, *, rank, group, progress=None, core_storage=N
-                 group, device, max_rows=verification_samples, columns=512 * shard.world_size,
-                 ipc=core_storage.peer_storage))
-         tables = replace(tables, readiness_runtime=collective)
-+        _bmp(f"after_pool_and_state(pages={pages},rows={state_rows+1},backed={min(state_rows + 1, 1 + execution_rows + slots)})")
-         tuning_payload = {"config": json.loads((metadata_path / "config.json").read_text()),
-             "headers": [s.header_sha256 for s in manifest.shards], "world_size": shard.world_size,
-             "contract": "deepseek41.graph-inputs.v1"}
-@@ -1791,32 +1808,41 @@ def prepare_rank(snapshot, config, *, rank, group, progress=None, core_storage=N
-         if dfly_identity is not None:
-             tuning_payload["speculative_method"] = "dfly2"
-             tuning_payload["dfly2"] = dfly_identity
-+        forward_namespace = dict(tiered.identity_fields())
-+        if weights.config.is_exl3:
-+            from .exl3 import ds41_exl3_dense_format
-+            dense_fmt = ds41_exl3_dense_format()
-+            if dense_fmt != "mxfp8":
-+                tuning_payload["exl3_dense_format"] = dense_fmt
-+                forward_namespace["exl3_dense_format"] = dense_fmt
-         if getattr(weights, "steering", None) is not None:
-             tuning_payload["steering_sidecar_sha256"] = weights.steering.sha256.hex()
-         tuning_identity = hashlib.sha256(json.dumps(tuning_payload, sort_keys=True).encode()).hexdigest()
--        identity_payload = {**tuning_payload, **tiered.identity_fields()}
-+        identity_payload = {**tuning_payload, **forward_namespace}
-         identity = hashlib.sha256(json.dumps(identity_payload, sort_keys=True).encode()).hexdigest()
-         session = RecordedPreparationSession(
-             compile_workers=config.compile_workers, autotune_effort=config.autotune_effort, tuning_replica=config.tuning_replica,
-             native_dense_activations=config.native_dense_activations, lock_gpu_clocks=config.lock_gpu_clocks,
--            device=device, checkpoint=tuning_identity, forward_namespace=tiered.identity_fields(),
-+            device=device, checkpoint=tuning_identity, forward_namespace=forward_namespace,
-             workload_schema="deepseek41-text", numerical_policy="default", coordinator=coordinator,
-             headroom_bytes=config.headroom_bytes, benchmark_storage=core_storage)
-         session.__enter__()
-         session.register_benchmark_resource("continuations", pool, restore=pool.clear_for_preparation)
--        arena = ScratchArena(device, overlap=config.stream_overlap)
-+        prep_pool = core_storage.scratch_pool()
-+        arena = ScratchArena(device, overlap=config.stream_overlap, allocation_pool=prep_pool.pool)
-         session.register_scratch(arena)
-         examples = {}
-         candidate_tokens = config.prefill_chunk_size
-         if (weights.config.decoder_start is not None
-                 and weights.config.text["candidate_source_layer_id"] >= weights.config.decoder_start):
-             candidate_tokens = max(min(candidate_tokens, 128), config.packed_prefill_max_tokens)
--        prefill_storage = Scratch.allocate(config.prefill_chunk_size, config.packed_prefill_max_batch,
--            shard.world_size, device, candidate_tokens=candidate_tokens)
--        scored_storage = (Scratch.allocate(config.prefill_chunk_size, 1, shard.world_size, device,
--            candidate_tokens=config.prefill_chunk_size)
--            if config.prompt_logprobs else None)
--        decoder_storage = Scratch.allocate(config.decode_tokens, verification_samples, shard.world_size, device)
-+        with prep_pool:
-+            prefill_storage = Scratch.allocate(config.prefill_chunk_size, config.packed_prefill_max_batch,
-+                shard.world_size, device, candidate_tokens=candidate_tokens)
-+            scored_storage = (Scratch.allocate(config.prefill_chunk_size, 1, shard.world_size, device,
-+                candidate_tokens=config.prefill_chunk_size)
-+                if config.prompt_logprobs else None)
-+            decoder_storage = Scratch.allocate(config.decode_tokens, verification_samples, shard.world_size, device)
-         vision_state = vision_inputs = vision_prefill = vision_max = vision_storage = feature_pool = None
-         if weights.vision is not None and config.image_concurrency > 0:
-             vision_inputs = VisionInputs.allocate(device, patches=max(PATCH_CAPACITIES))
-@@ -1918,6 +1944,9 @@ def prepare_rank(snapshot, config, *, rank, group, progress=None, core_storage=N
-             catalog_bytes[kind] = catalog_bytes.get(kind, 0) + allocated - catalog_previous
-             catalog_previous = allocated
-             stage.update(advance=1)
-+            n_built = len(forwards)
-+            if n_built <= 3 or n_built % 5 == 0 or n_built == count:
-+                _bmp(f"catalog_{n_built}/{count}_{name}")
+@@ -3163,36 +3163,68 @@ def _compile_worker_scope(
  
-         forward_inputs = (*inputs.buffers(), "sampling_grammar_mask")
-         for enabled in modes:
-@@ -2024,7 +2053,8 @@ def prepare_rank(snapshot, config, *, rank, group, progress=None, core_storage=N
-             forward_inputs=forward_inputs,
-             host_allocate=core_storage.host_allocate, device=device)
-         if vision_state is not None:
--            vision_max = VisionScratch.allocate(max(PATCH_CAPACITIES), device, hidden=5120)
-+            with prep_pool:
-+                vision_max = VisionScratch.allocate(max(PATCH_CAPACITIES), device, hidden=5120)
-             for capacity in reversed(PATCH_CAPACITIES):
-                 name = f"vision{capacity}"
-                 vision_storage[capacity] = vision_max.rows(capacity)
-@@ -2075,9 +2105,26 @@ def prepare_rank(snapshot, config, *, rank, group, progress=None, core_storage=N
-             )
-             else contextlib.nullcontext()
-         )
--        with phase(progress, "Prepare and tune kernels") as stage, core_storage.transient(), growth_scope:
-+        @contextlib.contextmanager
-+        def _exl3_integrated_headroom():
-+            if not (weights.config.is_exl3 and torch.cuda.get_device_properties(device).is_integrated):
-+                yield
-+                return
-+            from ignition.preparation import host_memory as _hm
-+            orig_h, orig_w = _hm._HEADROOM_BYTES, _hm._WORKER_BYTES
-+            _hm._HEADROOM_BYTES = 256 << 20
-+            _hm._WORKER_BYTES = 256 << 20
-+            try:
-+                yield
-+            finally:
-+                _hm._HEADROOM_BYTES = orig_h
-+                _hm._WORKER_BYTES = orig_w
+ @contextlib.contextmanager
+ def _tuning_headroom_scope(
+-    device, *, world_size: int, is_trellismx: bool = False
++    device, *, world_size: int, is_trellismx: bool = False, is_exl3: bool = False
+ ):
+-    """Cap Ignition's integrated host headroom at 2 GiB during tuning and compile for resident TP=2 TrellisMX."""
++    """Cap Ignition's integrated host headroom during tuning and compile for tight UMA models."""
+     props = torch.cuda.get_device_properties(device)
+-    if not (
++    tight_exl3 = bool(props.is_integrated and is_exl3 and world_size == 1)
++    tight_tmx = bool(
+         props.is_integrated
+         and getattr(props, "total_memory", 0) > (64 << 30)
+         and is_trellismx
+         and world_size == 2
+-    ):
++    )
++    if not (tight_exl3 or tight_tmx):
+         yield
+         return
++    from ignition.preparation import compile_pool as _compile_pool
+     from ignition.preparation import host_memory as _host_memory
+ 
+     prev_headroom = _host_memory._HEADROOM_BYTES
++    prev_worker = _host_memory._WORKER_BYTES
++    prev_tight_headroom = getattr(_compile_pool, "_TIGHT_INTEGRATED_HEADROOM_BYTES", None)
+     release_unused()
+     torch.cuda.empty_cache()
+-    _host_memory._HEADROOM_BYTES = min(
+-        prev_headroom, _TIGHT_INTEGRATED_TRELLISMX_HEADROOM_BYTES
+-    )
++    if tight_exl3:
++        _host_memory._HEADROOM_BYTES = min(prev_headroom, 256 << 20)
++        _host_memory._WORKER_BYTES = min(prev_worker, 256 << 20)
++        if prev_tight_headroom is not None:
++            _compile_pool._TIGHT_INTEGRATED_HEADROOM_BYTES = min(prev_tight_headroom, 256 << 20)
++    else:
++        _host_memory._HEADROOM_BYTES = min(
++            prev_headroom, _TIGHT_INTEGRATED_TRELLISMX_HEADROOM_BYTES
++        )
+     try:
+         yield
+     finally:
+         _host_memory._HEADROOM_BYTES = prev_headroom
++        _host_memory._WORKER_BYTES = prev_worker
++        if prev_tight_headroom is not None:
++            _compile_pool._TIGHT_INTEGRATED_HEADROOM_BYTES = prev_tight_headroom
+ 
+ 
+ def _preflight_exl3_engram_tables(metadata_path: Path, manifest) -> None:
+-    """Verify external FP8 Engram tables are indexed and readable before loading 40 EXL3 backbone layers."""
++    """Verify external FP8 (or pre-quantized NVFP4) Engram tables are readable before loading 40 EXL3 backbone layers."""
++    import os as _os
+     from ignition.preparation.checkpoint_source import source_size
+ 
++    _prequant_env = _os.environ.get("HYPERFLARE_DS41_ENGRAM_NVFP4_MANIFEST", "").strip()
++    if _prequant_env:
++        pre = json.loads(Path(_prequant_env).read_text())
++        cfg_file = metadata_path / "config.json"
++        if cfg_file.is_file():
++            raw = json.loads(cfg_file.read_text())
++            text = raw.get("text_config") or {}
++            for layer, raw_rows in zip(text.get("engram_layer_ids") or (), text.get("engram_num_embeddings") or (), strict=True):
++                entry = pre[str(layer)]
++                for key, cols in (("weight", 128), ("scale", 16)):
++                    p, off, nbytes = Path(entry[key][0]), int(entry[key][1]), int(entry[key][2])
++                    if nbytes != int(raw_rows) * cols:
++                        raise ValueError(f"prequant NVFP4 Engram {layer}.{key}: size {nbytes} != {int(raw_rows) * cols}")
++                    if p.stat().st_size < off + nbytes:
++                        raise ValueError(f"prequant NVFP4 Engram {layer}.{key}: file {p} too small")
++        return
 +
-+        _bmp("before_prepare_and_tune")
-+        with phase(progress, "Prepare and tune kernels") as stage, core_storage.transient(), growth_scope, _exl3_integrated_headroom():
-             tuning = session.tune(show_progress=progress is not None and rank == 0,
-                                   console=stage.console)
-+        _bmp("after_prepare_and_tune", min_avail_gib=0.25)
-         stream, graph_pool = torch.cuda.Stream(device=device), core_storage.graph_pool.id
-         if speculation is not None:
-             speculation.release_examples()
-@@ -2086,13 +2133,38 @@ def prepare_rank(snapshot, config, *, rank, group, progress=None, core_storage=N
-         examples.clear()
-         vision_max = vision_storage = None
-         prefill_storage = decoder_storage = scored_storage = storage = decoder = batch = None
-+        from .attention import PreparedNVFP4GroupedOutputProjection
-+        PreparedNVFP4GroupedOutputProjection._TMPL_BUFFERS.clear()
-         arena.release_preparation()
-+        arena.allocation_pool = None
-+        if speculation is not None and hasattr(speculation, "scratch"):
-+            speculation.scratch = None
-         release_unused()
--        graphs, compiled = capture_forwards(forwards, signatures, session=session, device=device, stream=stream,
--            pool=graph_pool, collective=collective, coordinator=coordinator, compile_decoder=config.compile_decoder,
--            progress=progress, cache_root=config.kernel_cache, retain_graphs=config.retain_graphs,
--            materialize=materialize, warmup_storage=core_storage,
--            compile_kinds=("prefill", "terminal_prefill", "scored_prefill", "decode", "resume", "speculative", "vision"))
-+        torch._C._cuda_clearCublasWorkspaces()
-+        import gc as _gc
-+        _gc.collect()
-+        prep_pool.retire()
-+        _gc.collect()
-+        torch.cuda.empty_cache()
-+        _bmp("before_capture_forwards", min_avail_gib=0.5)
+     cfg_file = metadata_path / "config.json"
+     if not cfg_file.is_file():
+         return
+@@ -3602,31 +3634,32 @@ def _prepare_rank_impl(
+         if offload_params is not base_offload_params and tiered.shares_resident_slabs and progress is not None:
+             progress(f"Canonical resident MXFP4 expert atom sharing: LCM={lcm_shards}")
+         dfly_shard_paths = ()
++        peers = (
++            None
++            if group is None or coordinator is None or coordinator.spans_hosts or core_storage.peer_storage is None
++            else (group, core_storage.peer_storage)
++        )
++        weights = ModelWeights.load(manifest, device, shard=shard, progress=progress,
++                                    dspark=config.dspark and not config.is_dfly2,
++                                    confidence=config.draft_tokens > 0 and not config.is_dfly2,
++                                    expert_scale_compression=config.expert_scale_compression,
++                                    draft_head_quantization=None if config.is_dfly2 else config.draft_head_quantization,
++                                    markov_head_quantization=None if config.is_dfly2 else config.markov_head_quantization,
++                                    vocabulary_parallel_sampling=config.vocabulary_parallel_sampling,
++                                    engram_full_projection=load_engram_full,
++                                    row_shard_attention=config.row_shard_attention,
++                                    zero_rep_attention=config.parameters.zero_rep_attention,
++                                    shard_embed_tokens=config.parameters.shard_embed_tokens,
++                                    tiered_packer=tiered.packer,
++                                    share_expert_slabs=tiered.shares_resident_slabs,
++                                    steering_sidecar=config.steering_sidecar,
++                                    lcm_shards=lcm_shards,
++                                    trellismx_source=tmx_source,
++                                    host_allocator=None if core_storage is None else getattr(core_storage, "host_allocate", None),
++                                    policy=policy,
++                                    peers=peers,
++                                    transient_storage=core_storage)
+         with core_storage.transient():
+-            peers = (
+-                None
+-                if group is None or coordinator is None or coordinator.spans_hosts or core_storage.peer_storage is None
+-                else (group, core_storage.peer_storage)
+-            )
+-            weights = ModelWeights.load(manifest, device, shard=shard, progress=progress,
+-                                        dspark=config.dspark and not config.is_dfly2,
+-                                        confidence=config.draft_tokens > 0 and not config.is_dfly2,
+-                                        expert_scale_compression=config.expert_scale_compression,
+-                                        draft_head_quantization=None if config.is_dfly2 else config.draft_head_quantization,
+-                                        markov_head_quantization=None if config.is_dfly2 else config.markov_head_quantization,
+-                                        vocabulary_parallel_sampling=config.vocabulary_parallel_sampling,
+-                                        engram_full_projection=load_engram_full,
+-                                        row_shard_attention=config.row_shard_attention,
+-                                        zero_rep_attention=config.parameters.zero_rep_attention,
+-                                        shard_embed_tokens=config.parameters.shard_embed_tokens,
+-                                        tiered_packer=tiered.packer,
+-                                        share_expert_slabs=tiered.shares_resident_slabs,
+-                                        steering_sidecar=config.steering_sidecar,
+-                                        lcm_shards=lcm_shards,
+-                                        trellismx_source=tmx_source,
+-                                        host_allocator=None if core_storage is None else getattr(core_storage, "host_allocate", None),
+-                                        policy=policy,
+-                                        peers=peers)
+             if config.is_dfly2:
+                 from hyperflare_recipes.components.draft_snapshot import resolve_draft_snapshot
+                 from .config import (
+@@ -4090,6 +4123,19 @@ def _prepare_rank_impl(
+             )
+         if config.dcp_degree > 1:
+             tuning_payload["dcp_degree"] = config.dcp_degree
++        _exl3_dense_fmt = None
++        _exl3_moe_mxfp8_min_m = None
++        if weights.config.is_exl3:
++            import os as _os
++            from .exl3 import ds41_exl3_dense_format
++            _dense_fmt = ds41_exl3_dense_format()
++            if _dense_fmt != "mxfp8":
++                _exl3_dense_fmt = _dense_fmt
++                tuning_payload["exl3_dense_format"] = _exl3_dense_fmt
++            _mx_min = _os.environ.get("HYPERFLARE_DS41_EXL3_MOE_MXFP8_MIN_M", "0").strip()
++            if _mx_min and _mx_min != "0":
++                _exl3_moe_mxfp8_min_m = _mx_min
++                tuning_payload["exl3_moe_mxfp8_min_m"] = _exl3_moe_mxfp8_min_m
+         tuning_identity = hashlib.sha256(json.dumps(tuning_payload, sort_keys=True).encode()).hexdigest()
+         identity_payload = {**tuning_payload, **tiered.identity_fields()}
+         if getattr(weights, "vision_host_region", None) is not None:
+@@ -4101,6 +4147,10 @@ def _prepare_rank_impl(
+             **tiered.identity_fields(),
+             **build_forward_namespace(weights, policy, engram_quantization=config.engram_quantization),
+         }
++        if _exl3_dense_fmt is not None:
++            forward_ns["exl3_dense_format"] = _exl3_dense_fmt
++        if _exl3_moe_mxfp8_min_m is not None:
++            forward_ns["exl3_moe_mxfp8_min_m"] = _exl3_moe_mxfp8_min_m
+         if config.dcp_degree > 1:
+             forward_ns["dcp_degree"] = config.dcp_degree
+         session = RecordedPreparationSession(
+@@ -4648,6 +4698,7 @@ def _prepare_rank_impl(
+             device,
+             world_size=shard.world_size,
+             is_trellismx=is_trellismx,
++            is_exl3=weights.config.is_exl3,
+         )
+         with _defer_declaration_scratch(device, decoder_scratch_pools, deferred_vision_pool), growth_scope:
+             with (
+@@ -4684,10 +4735,13 @@ def _prepare_rank_impl(
+             scratch.clear()
+             vision_max = vision_storage = None
+             prefill_storage = decoder_storage = scored_storage = storage = decoder = batch = None
+-            _tune_shared_expert_schedules(
+-                session, tuning, config=config, core_storage=core_storage, progress=progress,
+-                coordinator=coordinator, compile_scope=compile_scope,
+-            )
++            from .attention import PreparedNVFP4GroupedOutputProjection
++            PreparedNVFP4GroupedOutputProjection._TMPL_BUFFERS.clear()
++            with headroom_scope():
++                _tune_shared_expert_schedules(
++                    session, tuning, config=config, core_storage=core_storage, progress=progress,
++                    coordinator=coordinator, compile_scope=compile_scope,
++                )
+             _release_preparation_session_owners(session, tight_tp3_resident=tight_tp3_resident)
+             arena.release_preparation()
+             _release_core_storage_preparation_caches(
+@@ -4740,14 +4794,26 @@ def _prepare_rank_impl(
+         capture_extra = {}
+         if tight_tp3_resident and "cycle_compiled_warmup" in inspect.signature(capture_forwards).parameters:
+             capture_extra["cycle_compiled_warmup"] = True
+-        with headroom_scope(), compile_scope():
+-            graphs, compiled = capture_forwards(forwards, signatures, session=session, device=device, stream=stream,
+-                pool=graph_pool, collective=capture_collectives, coordinator=coordinator, compile_decoder=config.compile_decoder,
+-                progress=progress, cache_root=config.kernel_cache, retain_graphs=config.retain_graphs,
+-                materialize=materialize, warmup_storage=core_storage, before_run=_before_run,
+-                compile_options=pdl_compile_options(device),
+-                compile_kinds=("prefill", "terminal_prefill", "scored_prefill", "decode", "resume", "speculative", "vision"),
+-                **capture_extra)
 +        _orig_retain = getattr(core_storage, "retain_transient_backing", None)
 +        _disable_retain = bool(
 +            _orig_retain is not None
@@ -503,23 +557,25 @@ index 1ad5803..4cd1986 100644
 +        if _disable_retain:
 +            core_storage.retain_transient_backing = contextlib.nullcontext
 +        try:
-+            graphs, compiled = capture_forwards(forwards, signatures, session=session, device=device, stream=stream,
-+                pool=graph_pool, collective=collective, coordinator=coordinator, compile_decoder=config.compile_decoder,
-+                progress=progress, cache_root=config.kernel_cache, retain_graphs=config.retain_graphs,
-+                materialize=materialize, warmup_storage=core_storage,
-+                compile_kinds=("prefill", "terminal_prefill", "scored_prefill", "decode", "resume", "speculative", "vision"))
++            with headroom_scope(), compile_scope():
++                graphs, compiled = capture_forwards(forwards, signatures, session=session, device=device, stream=stream,
++                    pool=graph_pool, collective=capture_collectives, coordinator=coordinator, compile_decoder=config.compile_decoder,
++                    progress=progress, cache_root=config.kernel_cache, retain_graphs=config.retain_graphs,
++                    materialize=materialize, warmup_storage=core_storage, before_run=_before_run,
++                    compile_options=pdl_compile_options(device),
++                    compile_kinds=("prefill", "terminal_prefill", "scored_prefill", "decode", "resume", "speculative", "vision"),
++                    **capture_extra)
 +        finally:
 +            if _disable_retain:
 +                core_storage.retain_transient_backing = _orig_retain
-+        _bmp("after_capture_forwards", min_avail_gib=0.2)
-         repack_tuning_graphs = None
-         repack_tuned_bindings = None
-         repack_scratch = None
+         if core_storage is not None and config.stream_overlap and config.retain_graphs:
+             for g_name, graph in graphs.items():
+                 if hasattr(graph, "raw_cuda_graph") and graph.raw_cuda_graph():
 diff --git a/hyperflare_recipes/recipes/deepseek41/contract.py b/hyperflare_recipes/recipes/deepseek41/contract.py
-index edd1e68..62ed4a8 100644
+index 0d8f7b9..fa72c62 100644
 --- a/hyperflare_recipes/recipes/deepseek41/contract.py
 +++ b/hyperflare_recipes/recipes/deepseek41/contract.py
-@@ -13,7 +13,7 @@ from hyperflare_recipes.components.steering import bind_steering_contract
+@@ -14,7 +14,7 @@ from .tp3_policy import dcp_page_tokens
  
  VOCABULARY = 129280
  INPUT_VOCABULARY = 129284
@@ -528,29 +584,67 @@ index edd1e68..62ed4a8 100644
  VISION = dict(features_per_request=4096, max_images=4, patches_per_feature=9, patch_capacities=PATCH_CAPACITIES)
  TEXT_VISION = dict(features_per_request=0, max_images=0, patches_per_feature=0, patch_capacities=[])
  FRONTEND = c.frontend(tools=p.DSML, tag_separator=" ", assistant_marker="<｜Assistant｜>",
+diff --git a/hyperflare_recipes/recipes/deepseek41/engram.py b/hyperflare_recipes/recipes/deepseek41/engram.py
+index 55b0b26..3db4749 100644
+--- a/hyperflare_recipes/recipes/deepseek41/engram.py
++++ b/hyperflare_recipes/recipes/deepseek41/engram.py
+@@ -680,8 +680,15 @@ class Tables:
+         buckets = EmbeddingHeadPartition.resolve_lcm_shards(24, shard.world_size, lcm_shards)
+         buckets_per_rank = buckets // shard.world_size
+         timings = ReadinessTimings.allocate(frame, len(geometry.layer_ids) + extra_readiness_intervals)
++        import os as _os
+         tempdir = None
+-        if use_nvfp4:
++        prequant_nvfp4_manifest = None
++        _prequant_env = _os.environ.get("HYPERFLARE_DS41_ENGRAM_NVFP4_MANIFEST", "").strip()
++        if use_nvfp4 and _prequant_env:
++            if shard.world_size != 1:
++                raise ValueError("HYPERFLARE_DS41_ENGRAM_NVFP4_MANIFEST requires world_size=1")
++            prequant_nvfp4_manifest = json.loads(Path(_prequant_env).read_text())
++        if use_nvfp4 and prequant_nvfp4_manifest is None:
+             target_parent = Path(staging_dir) if staging_dir is not None else Path(tempfile.gettempdir())
+             full_rows = sum(int(rows) for rows in geometry.num_embeddings)
+ 
+@@ -763,6 +770,20 @@ class Tables:
+                             for bucket in range(first_bucket, first_bucket + buckets_per_rank)
+                             for src in presharded_sources[layer][bucket]
+                         )
++                    elif prequant_nvfp4_manifest is not None:
++                        entry = prequant_nvfp4_manifest[str(layer)]
++                        w_path, w_off, w_len = Path(entry["weight"][0]), int(entry["weight"][1]), int(entry["weight"][2])
++                        s_path, s_off, s_len = Path(entry["scale"][0]), int(entry["scale"][1]), int(entry["scale"][2])
++                        if w_len != rows * ENGRAM_NVFP4_WEIGHT_BYTES or s_len != rows * ENGRAM_NVFP4_SCALE_BYTES:
++                            raise ValueError(
++                                f"prequant NVFP4 Engram layer {layer} size mismatch: "
++                                f"got ({w_len}, {s_len}), expected ({rows * ENGRAM_NVFP4_WEIGHT_BYTES}, {rows * ENGRAM_NVFP4_SCALE_BYTES})"
++                            )
++                        q_w = FileSource(w_path, w_off, w_len)
++                        q_s = FileSource(s_path, s_off, s_len)
++                        sources[layer] = (q_w, q_s)
++                        resident_sources[layer] = (q_w, q_s)
++                        resident_spans[layer] = tuple(partition.source_rows)
+                     else:
+                         pair = []
+                         for suffix, columns, dtype in (("weight", 256, "F8_E4M3"), ("scale", 8, "F8_E8M0")):
 diff --git a/hyperflare_recipes/recipes/deepseek41/exl3.py b/hyperflare_recipes/recipes/deepseek41/exl3.py
-index 36f1f82..c8b2653 100644
+index a24dadd..9a1e0fe 100644
 --- a/hyperflare_recipes/recipes/deepseek41/exl3.py
 +++ b/hyperflare_recipes/recipes/deepseek41/exl3.py
-@@ -7,8 +7,10 @@ from __future__ import annotations
- 
- from dataclasses import dataclass
+@@ -10,6 +10,7 @@ from dataclasses import dataclass
  import json
+ import math
+ import numbers
 +import os
  from pathlib import Path
  import re
-+from typing import Sequence
  
- import torch
- from ignition.progress import phase
-@@ -47,10 +49,193 @@ __all__ = [
+@@ -51,10 +52,192 @@ __all__ = [
  EXL3_MUL1_SENTINEL = 0x83DCD12D
  EXL3_HADAMARD_BLOCK_SIZE = 128
  EXL3_SLOT_CHANNELS = 32
--EXL3_EXPERT_BITS = (2, 3, 4, 5, 6)
-+EXL3_EXPERT_BITS = (1, 1.5, 2, 2.5, 3, 4, 5, 6)
-+EXL3_EXPERT_BITS_X2 = (2, 3, 4, 5, 6, 8, 10, 12)
- EXL3_DENSE_BITS = (1, 2, 3, 4, 5, 6, 7, 8)
+-EXL3_EXPERT_BITS: tuple[int | float, ...] = (1.5, 2, 2.5, 3, 3.5, 4, 5, 6)
++EXL3_EXPERT_BITS: tuple[int | float, ...] = (1, 1.5, 2, 2.5, 3, 3.5, 4, 5, 6)
+ EXL3_DENSE_BITS: tuple[int | float, ...] = (1, 1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 7, 8)
  _DEFAULT_CHUNK_N = 4096
  _EXPERT_COPY_BATCH = 64
 +_DS41_EXL3_DENSE_ENV = "HYPERFLARE_DS41_EXL3_DENSE"
@@ -736,9 +830,9 @@ index 36f1f82..c8b2653 100644
 +    del wo_b_bf16
 +    return {"groups": num_groups, "wo_a_nvfp4": tuple(wo_a_list), "wo_b_nvfp4": wo_b}
  
- class Exl3DequantCache:
-     """Loader-scoped cache for EXL3 MUL1 dequantization helper tables.
-@@ -796,7 +981,9 @@ def quantize_mul1_source_to_mxfp8_blocks(
+ 
+ def _normalize_exl3_bits(
+@@ -1166,7 +1349,9 @@ def quantize_float_source_to_mxfp8_blocks(
  def load_exl3_attention_output(
      loader, prefix: str, groups: tuple[int, int], *, pad: bool = False
  ):
@@ -749,76 +843,94 @@ index 36f1f82..c8b2653 100644
      from b12x.gemm import wo_projection
  
      loader._require_open()
-@@ -920,8 +1107,9 @@ def load_exl3_mul1_experts(
+@@ -1429,9 +1614,12 @@ def load_exl3_mul1_experts(
+     layer: int | None = None,
+     draft: bool = False,
+ ):
+-    """Load uniform per-layer EXL3 MUL1 routed experts directly into ``b12x.moe.fused_moe`` without requantization."""
++    """Load uniform or asymmetric (fc1, fc2) EXL3 MUL1 routed experts directly into ``b12x.moe.fused_moe``."""
+     from b12x.moe import fused_moe as moe
+-    from b12x.moe._shared.trellis_codebooks import trellis_uniform_rate_byte
++    from b12x.moe._shared.trellis_codebooks import (
++        trellis_asym_rate_byte,
++        trellis_uniform_rate_byte,
++    )
+ 
+     loader._require_open()
+     prefixes = tuple(prefixes)
+@@ -1472,9 +1660,9 @@ def load_exl3_mul1_experts(
          f"{'mtp' if draft else 'layers'}.{layer if layer is not None else '?'}"
      )
  
 -    # Fail-closed validation of presence, shapes, dtypes, and uniform bitrate across every expert/projection.
--    layer_bits: int | None = None
-+    # Fail-closed validation of presence, shapes, dtypes, and uniform per-stage (fc1, fc2) bitrate across experts.
-+    fc1_bx2: int | None = None
-+    fc2_bx2: int | None = None
+     names = _loader_manifest_names(loader)
+-    layer_bits: int | float | None = None
++    fc1_bits: int | float | None = None
++    fc2_bits: int | float | None = None
      for exp_idx, prefix in enumerate(prefixes):
          for proj in ("w1", "w3", "w2"):
              base = f"{prefix}.{proj}"
-@@ -938,24 +1126,31 @@ def load_exl3_mul1_experts(
-                     f"{base}.trellis: expected 3D int16, got {t_src.dtype} {tuple(t_src.shape)}"
-                 )
-             tile_i16 = int(t_src.shape[2])
--            if tile_i16 <= 0 or tile_i16 % 16 != 0:
-+            if tile_i16 <= 0 or tile_i16 % 8 != 0:
-                 raise ValueError(f"{base}.trellis: invalid tile width {tile_i16}")
--            bits = tile_i16 // 16
--            if bits not in EXL3_EXPERT_BITS:
-+            bx2 = tile_i16 // 8
-+            if bx2 not in EXL3_EXPERT_BITS_X2:
-                 raise ValueError(
--                    f"{base}.trellis: unsupported EXL3 expert bitrate K{bits}; expected 2..6"
--                )
+@@ -1498,47 +1686,82 @@ def load_exl3_mul1_experts(
+             bits = _exl3_bits_from_tile_i16(
+                 tile_i16, allowed=EXL3_EXPERT_BITS, name=f"{base}.trellis"
+             )
 -            if layer_bits is None:
 -                layer_bits = bits
 -            elif bits != layer_bits:
 -                raise ValueError(
 -                    f"{layer_label}: mixed-bitrate EXL3 routed expert layer is unsupported "
 -                    f"(expected uniform K{layer_bits}, got K{bits} at expert {exp_idx} {proj})"
-+                    f"{base}.trellis: unsupported EXL3 expert bitrate K{bx2 / 2:g}; expected {EXL3_EXPERT_BITS}"
-                 )
+-                )
              if proj in ("w1", "w3"):
-+                if fc1_bx2 is None:
-+                    fc1_bx2 = bx2
-+                elif bx2 != fc1_bx2:
++                if fc1_bits is None:
++                    fc1_bits = bits
++                elif bits != fc1_bits:
 +                    raise ValueError(
-+                        f"{layer_label}: mixed FC1 EXL3 bitrate is unsupported "
-+                        f"(expected K{fc1_bx2 / 2:g}, got K{bx2 / 2:g} at expert {exp_idx} {proj})"
++                        f"{layer_label}: mixed-bitrate EXL3 routed expert layer is unsupported "
++                        f"(expected uniform FC1 K{fc1_bits:g}, got K{bits:g} at expert {exp_idx} {proj})"
 +                    )
                  exp_t_shape = (hidden_tiles, global_inter_tiles, tile_i16)
                  exp_suh, exp_svh = (hidden_size,), (intermediate_size,)
              else:
-+                if fc2_bx2 is None:
-+                    fc2_bx2 = bx2
-+                elif bx2 != fc2_bx2:
++                if fc2_bits is None:
++                    fc2_bits = bits
++                elif bits != fc2_bits:
 +                    raise ValueError(
-+                        f"{layer_label}: mixed FC2 EXL3 bitrate is unsupported "
-+                        f"(expected K{fc2_bx2 / 2:g}, got K{bx2 / 2:g} at expert {exp_idx} {proj})"
++                        f"{layer_label}: mixed-bitrate EXL3 routed expert layer is unsupported "
++                        f"(expected uniform FC2 K{fc2_bits:g}, got K{bits:g} at expert {exp_idx} {proj})"
 +                    )
                  exp_t_shape = (global_inter_tiles, hidden_tiles, tile_i16)
                  exp_suh, exp_svh = (intermediate_size,), (hidden_size,)
              if tuple(t_src.shape) != exp_t_shape:
-@@ -975,16 +1170,50 @@ def load_exl3_mul1_experts(
+                 raise ValueError(
+                     f"{base}.trellis: expected shape {exp_t_shape}, got {tuple(t_src.shape)}"
+                 )
+-            if suh_src.dtype != torch.float16 or tuple(suh_src.shape) != exp_suh:
++            if tuple(suh_src.shape) != exp_suh or suh_src.dtype != torch.float16:
+                 raise ValueError(
+-                    f"{base}.suh: expected fp16{exp_suh}, got {suh_src.dtype} {tuple(suh_src.shape)}"
++                    f"{base}.suh: expected float16 {exp_suh}, got {suh_src.dtype} {tuple(suh_src.shape)}"
+                 )
+-            if svh_src.dtype != torch.float16 or tuple(svh_src.shape) != exp_svh:
++            if tuple(svh_src.shape) != exp_svh or svh_src.dtype != torch.float16:
+                 raise ValueError(
+-                    f"{base}.svh: expected fp16{exp_svh}, got {svh_src.dtype} {tuple(svh_src.shape)}"
++                    f"{base}.svh: expected float16 {exp_svh}, got {svh_src.dtype} {tuple(svh_src.shape)}"
+                 )
+             if m_src.dtype not in (torch.int32, torch.uint32, torch.int64):
+                 raise ValueError(
                      f"{base}.mul1: expected integer scalar, got {m_src.dtype}"
                  )
  
 -    assert layer_bits is not None
--    tile_i16 = 16 * layer_bits
-+    assert fc1_bx2 is not None and fc2_bx2 is not None
-+    fc1_bits: int | float = fc1_bx2 // 2 if (fc1_bx2 % 2 == 0) else fc1_bx2 / 2.0
-+    fc2_bits: int | float = fc2_bx2 // 2 if (fc2_bx2 % 2 == 0) else fc2_bx2 / 2.0
-+    fc1_tile_i16 = 8 * fc1_bx2
-+    fc2_tile_i16 = 8 * fc2_bx2
-+    sec1_bytes = hidden_tiles * 32 * fc1_bx2
-+    sec2_bytes = hidden_tiles * 32 * fc2_bx2
-+    exp_stride_bytes = 2 * sec1_bytes + sec2_bytes
-+    rate_desc = f"K{fc1_bits:g}" if fc1_bx2 == fc2_bx2 else f"K{fc1_bits:g}/{fc2_bits:g}"
+-    half_bits = _exl3_half_bits(layer_bits, allowed=EXL3_EXPERT_BITS)
+-    tile_i16 = 8 * half_bits
++    assert fc1_bits is not None and fc2_bits is not None
++    fc1_half = _exl3_half_bits(fc1_bits, allowed=EXL3_EXPERT_BITS)
++    fc2_half = _exl3_half_bits(fc2_bits, allowed=EXL3_EXPERT_BITS)
++    fc1_tile_i16 = 8 * fc1_half
++    fc2_tile_i16 = 8 * fc2_half
++    rate_desc = f"K{fc1_bits:g}" if fc1_half == fc2_half else f"K{fc1_bits:g}/{fc2_bits:g}"
  
      with phase(
 -        loader.progress, f"Load EXL3 MUL1 K{layer_bits} experts ({layer_label})"
@@ -826,8 +938,6 @@ index 36f1f82..c8b2653 100644
      ):
 -        codes_i16 = torch.empty(
 -            (slots, num_experts, 3, 2, hidden_tiles, tile_i16),
-+        # Disk EXL3 trellis tiles already match b12x trellis_t256_proj layout 1:1.
-+        # Stream directly into persistent_empty core storage with zero CPU/GPU bounce.
 +        def _chunked_persistent_empty(shape, dtype, device, chunk_bytes=64 << 20):
 +            from ignition.preparation.persistent import active_core_storage
 +            storage = active_core_storage()
@@ -861,7 +971,7 @@ index 36f1f82..c8b2653 100644
          )
          input_scales = torch.empty(
              (num_experts, 2, hidden_size), dtype=torch.float16, device=loader.device
-@@ -995,42 +1224,28 @@ def load_exl3_mul1_experts(
+@@ -1549,42 +1772,27 @@ def load_exl3_mul1_experts(
          output_scales = torch.empty(
              (num_experts, hidden_size), dtype=torch.float16, device=loader.device
          )
@@ -891,7 +1001,7 @@ index 36f1f82..c8b2653 100644
              for offset in range(count):
                  e = start_e + offset
                  prefix = prefixes[e]
-                 # w1 = gate (matrix 0), w3 = up (matrix 1), w2 = down (matrix 2).
+-                # w1 = gate (matrix 0), w3 = up (matrix 1), w2 = down (matrix 2).
                  loader._copy(
 -                    g_buf[offset],
 +                    w13[0, e],
@@ -910,7 +1020,7 @@ index 36f1f82..c8b2653 100644
                      loader._sources[f"{prefix}.w2.trellis"][first_tile:last_tile, :, :],
                      numeric=False,
                  )
-@@ -1079,7 +1294,7 @@ def load_exl3_mul1_experts(
+@@ -1633,7 +1841,7 @@ def load_exl3_mul1_experts(
                  )
              loader._session.flush()
  
@@ -919,7 +1029,7 @@ index 36f1f82..c8b2653 100644
              if not bool(torch.all(sent_masked == EXL3_MUL1_SENTINEL)):
                  bad_pos = torch.nonzero(
                      sent_masked != EXL3_MUL1_SENTINEL, as_tuple=False
-@@ -1092,33 +1307,14 @@ def load_exl3_mul1_experts(
+@@ -1646,35 +1854,14 @@ def load_exl3_mul1_experts(
                      f"{EXL3_MUL1_SENTINEL:#010x}, got {bad_val:#010x}"
                  )
  
@@ -947,20 +1057,22 @@ index 36f1f82..c8b2653 100644
 -            del g_buf, u_buf, d_buf, sent_buf, slot_chunk
 -
 -        codes = codes_i16.view(torch.uint8).reshape(
--            slots, num_experts * 3 * hidden_tiles * 64 * layer_bits
+-            slots, num_experts * 3 * hidden_tiles * 32 * half_bits
+-        )
+-        rate = torch.tensor(
+-            [trellis_uniform_rate_byte(layer_bits)], dtype=torch.uint8
 +        del sent_buf
-+        use_asym = (fc1_bx2 != fc2_bx2) or (fc1_bx2 % 2 != 0) or (fc1_bx2 < 4)
++        use_asym = fc1_half != fc2_half
 +        rate_byte = (
-+            ((fc1_bx2 << 4) | fc2_bx2)
-+            if use_asym
-+            else ((int(fc1_bits) << 4) | int(fc1_bits))
++            trellis_asym_rate_byte(fc1_bits, fc2_bits)
++            if (use_asym or fc1_half < 4 or fc1_half % 2 != 0)
++            else trellis_uniform_rate_byte(fc1_bits)
          )
--        rate = torch.tensor([(layer_bits << 4) | layer_bits], dtype=torch.uint8)
 +        rate = torch.tensor([rate_byte], dtype=torch.uint8)
  
          trellis_cfg = moe.TrellisConfig.from_dict(
              {
-@@ -1141,7 +1337,8 @@ def load_exl3_mul1_experts(
+@@ -1697,7 +1884,8 @@ def load_exl3_mul1_experts(
          )
          source = moe.TrellisSource(
              config=trellis_cfg,
@@ -970,7 +1082,7 @@ index 36f1f82..c8b2653 100644
              extent=moe.TrellisExtent(
                  global_intermediate_size=intermediate_size,
                  first_slot=first // EXL3_SLOT_CHANNELS,
-@@ -1164,11 +1361,13 @@ def load_exl3_mul1_experts(
+@@ -1720,11 +1908,13 @@ def load_exl3_mul1_experts(
              ),
          )
          weights = moe.TrellisWeights(
@@ -985,7 +1097,7 @@ index 36f1f82..c8b2653 100644
          )
          prepared = prepare_experts_weights(
              plan=plan,
-@@ -1176,7 +1375,7 @@ def load_exl3_mul1_experts(
+@@ -1732,7 +1922,7 @@ def load_exl3_mul1_experts(
              device=loader.device,
              allocate=persistent_empty,
          )
@@ -994,7 +1106,7 @@ index 36f1f82..c8b2653 100644
  
      rep = getattr(prepared, "representation", None)
      rep_val = None if rep is None else getattr(rep, "value", None)
-@@ -1185,17 +1384,20 @@ def load_exl3_mul1_experts(
+@@ -1741,10 +1931,13 @@ def load_exl3_mul1_experts(
          raise ValueError(
              f"{layer_label}: EXL3 MUL1 preparation did not retain MUL1 TrellisWeightState"
          )
@@ -1008,95 +1120,57 @@ index 36f1f82..c8b2653 100644
      return prepared
  
  
- def _inspect_local_exl3_layer_bits(
-     metadata: Path, num_layers: int, draft_layers: int
- ) -> tuple[list[int] | None, list[int] | None]:
--    """Read exact per-layer EXL3 expert bitrates from local safetensors headers when available."""
-+    """Read exact per-layer EXL3 summed (w1+w3+w2) doubled-bitrates from local safetensors headers."""
-     index_path = metadata / "model.safetensors.index.json"
-     if not index_path.is_file():
-         return None, None
-@@ -1209,46 +1411,50 @@ def _inspect_local_exl3_layer_bits(
+@@ -1787,7 +1980,8 @@ def _inspect_component_exl3_layer_bits(
+     hidden_tiles = None if hidden_size is None else hidden_size // 16
+     inter_tiles = None if intermediate_size is None else intermediate_size // 16
  
-     from safetensors import safe_open
- 
--    shard_keys: dict[str, list[tuple[bool, int, str]]] = {}
-+    shard_keys: dict[str, list[tuple[bool, int, str, str]]] = {}
-     for layer in range(num_layers):
--        key = f"layers.{layer}.ffn.experts.0.w1.trellis"
--        shard = weight_map.get(key)
--        if not isinstance(shard, str):
--            return None, None
--        shard_path = metadata / shard
--        if not shard_path.is_file():
--            return None, None
--        shard_keys.setdefault(str(shard_path), []).append((False, layer, key))
-+        for proj in ("w1", "w3", "w2"):
-+            key = f"layers.{layer}.ffn.experts.0.{proj}.trellis"
-+            shard = weight_map.get(key)
-+            if not isinstance(shard, str):
-+                return None, None
-+            shard_path = metadata / shard
-+            if not shard_path.is_file():
-+                return None, None
-+            shard_keys.setdefault(str(shard_path), []).append((False, layer, proj, key))
- 
-     mtp_complete = True
-     for layer in range(draft_layers):
--        key = f"mtp.{layer}.ffn.experts.0.w1.trellis"
--        shard = weight_map.get(key)
--        if not isinstance(shard, str) or not (metadata / shard).is_file():
--            mtp_complete = False
-+        for proj in ("w1", "w3", "w2"):
-+            key = f"mtp.{layer}.ffn.experts.0.{proj}.trellis"
-+            shard = weight_map.get(key)
-+            if not isinstance(shard, str) or not (metadata / shard).is_file():
-+                mtp_complete = False
-+                break
-+            shard_keys.setdefault(str(metadata / shard), []).append((True, layer, proj, key))
-+        if not mtp_complete:
-             break
--        shard_keys.setdefault(str(metadata / shard), []).append((True, layer, key))
- 
--    backbone_bits = [0] * num_layers
--    draft_bits: list[int] | None = [0] * draft_layers if mtp_complete else None
-+    backbone_bx2_sum = [0] * num_layers
-+    draft_bx2_sum: list[int] | None = [0] * draft_layers if mtp_complete else None
-     try:
-         for shard_path, entries in shard_keys.items():
-             with safe_open(shard_path, framework="pt", device="cpu") as fh:
--                for is_draft, layer, key in entries:
--                    if is_draft and draft_bits is None:
-+                for is_draft, layer, _proj, key in entries:
-+                    if is_draft and draft_bx2_sum is None:
-                         continue
-                     shape = fh.get_slice(key).get_shape()
--                    if len(shape) != 3 or shape[2] % 16 != 0:
-+                    if len(shape) != 3 or shape[2] % 8 != 0:
-                         return None, None
--                    bits = int(shape[2]) // 16
-+                    bx2 = int(shape[2]) // 8
-                     if is_draft:
--                        assert draft_bits is not None
--                        draft_bits[layer] = bits
-+                        assert draft_bx2_sum is not None
-+                        draft_bx2_sum[layer] += bx2
-                     else:
--                        backbone_bits[layer] = bits
-+                        backbone_bx2_sum[layer] += bx2
-     except Exception:
-         return None, None
--    return backbone_bits, draft_bits
-+    return backbone_bx2_sum, draft_bx2_sum
+-    layer_bits: list[int | float | None] = [None] * expected_layers
++    fc1_layer_bits: list[int | float | None] = [None] * expected_layers
++    fc2_layer_bits: list[int | float | None] = [None] * expected_layers
+     for shard_path, items in shard_entries.items():
+         try:
+             fh_ctx = safe_open(str(shard_path), framework="pt", device="cpu")
+@@ -1827,14 +2021,25 @@ def _inspect_component_exl3_layer_bits(
+                 bits = _exl3_bits_from_tile_i16(
+                     shape[2], allowed=EXL3_EXPERT_BITS, name=key
+                 )
+-                prev = layer_bits[layer]
++                target = fc1_layer_bits if proj in ("w1", "w3") else fc2_layer_bits
++                prev = target[layer]
+                 if prev is None:
+-                    layer_bits[layer] = bits
++                    target[layer] = bits
+                 elif prev != bits:
++                    stage = "FC1" if proj in ("w1", "w3") else "FC2"
+                     raise ValueError(
+                         f"{label}.{layer}: mixed-bitrate EXL3 routed expert layer is unsupported "
+-                        f"(found K{prev} and K{bits} at {key})"
++                        f"({stage}: found K{prev} and K{bits} at {key})"
+                     )
++    layer_bits: list[int | float | tuple[int | float, int | float] | None] = [None] * expected_layers
++    for layer in range(expected_layers):
++        b1, b2 = fc1_layer_bits[layer], fc2_layer_bits[layer]
++        if b1 is None and b2 is None:
++            layer_bits[layer] = None
++        elif b1 is not None and b2 is not None:
++            layer_bits[layer] = b1 if b1 == b2 else (b1, b2)
++        else:
++            layer_bits[layer] = b1 if b1 is not None else b2
+     return layer_bits
  
  
- def _vision_replicated_bytes(vision_cfg: dict | None, hidden: int) -> int:
-@@ -1312,16 +1518,18 @@ def estimate_exl3_checkpoint_bytes(
+@@ -2026,16 +2231,24 @@ def estimate_exl3_checkpoint_bytes(
      draft_targets = len(text.get("dspark_target_layer_ids", (37, 38, 39)))
      markov_rank = int(text.get("dspark_markov_rank", 256))
  
 +    use_nvfp4_dense = ds41_exl3_dense_format() == "nvfp4"
 +    dense_bytes = nvfp4_packed_bytes if use_nvfp4_dense else mxfp8_packed_bytes
++
++    def _layer_half_bits_sum(spec) -> int:
++        if isinstance(spec, tuple):
++            return 2 * _exl3_half_bits(spec[0], allowed=EXL3_EXPERT_BITS) + _exl3_half_bits(spec[1], allowed=EXL3_EXPERT_BITS)
++        return 3 * _exl3_half_bits(spec, allowed=EXL3_EXPERT_BITS)
++
      # Group-sharded attention projections (partitioned across o_groups via padded_partition).
      per_layer_group_sharded = (
 -        mxfp8_packed_bytes(num_heads * head_dim, q_lora)
@@ -1114,7 +1188,7 @@ index 36f1f82..c8b2653 100644
      )
  
      def _per_layer_replicated_non_moe(n_exp: int) -> int:
-@@ -1343,7 +1551,7 @@ def estimate_exl3_checkpoint_bytes(
+@@ -2057,7 +2270,7 @@ def estimate_exl3_checkpoint_bytes(
          * int(text.get("engram_head_dim", 256))
      )
      engram_out = (hc_mult + 1) * hidden
@@ -1123,7 +1197,7 @@ index 36f1f82..c8b2653 100644
      engram_replicated_bytes = len(engram_layers) * (hc_mult * hidden * 4)
  
      kv_source_layers = text.get("kv_source_layer_ids", ())
-@@ -1359,7 +1567,7 @@ def estimate_exl3_checkpoint_bytes(
+@@ -2073,7 +2286,7 @@ def estimate_exl3_checkpoint_bytes(
  
      index_source_layers = text.get("index_source_layer_ids", ())
      index_source_bytes = len(index_source_layers) * (
@@ -1131,35 +1205,79 @@ index 36f1f82..c8b2653 100644
 +        dense_bytes(index_heads * index_dim, q_lora) + index_heads * hidden * 2
      )
  
-     backbone_bits, draft_bits = _inspect_local_exl3_layer_bits(
-@@ -1367,7 +1575,7 @@ def estimate_exl3_checkpoint_bytes(
+     backbone_bits, draft_bits, draft_error = _inspect_local_exl3_layer_bits(
+@@ -2094,25 +2307,13 @@ def estimate_exl3_checkpoint_bytes(
      )
-     if backbone_bits is not None:
+     if backbone_bits is not None and all(b is not None for b in backbone_bits):
          routed_w_bytes = sum(
--            3 * num_experts * hidden * inter * b // 8 for b in backbone_bits
-+            num_experts * hidden * inter * s // 16 for s in backbone_bits
+-            3
+-            * num_experts
+-            * hidden
+-            * inter
+-            * _exl3_half_bits(b, allowed=EXL3_EXPERT_BITS)
+-            // 16
++            num_experts * hidden * inter * _layer_half_bits_sum(b) // 16
+             for b in backbone_bits
+             if b is not None
          )
-     else:
-         avg_bits = float(quant.get("avg_bits", 3.0))
-@@ -1384,7 +1592,7 @@ def estimate_exl3_checkpoint_bytes(
+     elif backbone_bits is not None and any(b is not None for b in backbone_bits):
+         partial_routed_w_bytes = sum(
+-            (
+-                3
+-                * num_experts
+-                * hidden
+-                * inter
+-                * _exl3_half_bits(b, allowed=EXL3_EXPERT_BITS)
+-                // 16
+-            )
++            (num_experts * hidden * inter * _layer_half_bits_sum(b) // 16)
+             if b is not None
+             else int(round(3 * num_experts * hidden * inter * avg_bits / 8.0))
+             for b in backbone_bits
+@@ -2131,12 +2332,12 @@ def estimate_exl3_checkpoint_bytes(
      backbone_routed_sharded = routed_w_bytes + routed_inter_bytes
  
      backbone_sharded_group_bytes = num_layers * per_layer_group_sharded
 -    backbone_sharded_head_bytes = vocab * hidden * 2
-+    backbone_sharded_head_bytes = _mxfp8_head_bytes(vocab, hidden) if use_nvfp4_dense else vocab * hidden * 2
++    backbone_sharded_head_bytes = nvfp4_packed_bytes(vocab, hidden) if use_nvfp4_dense else vocab * hidden * 2
      backbone_sharded_inter_bytes = (
          num_layers * per_layer_shared_inter + backbone_routed_sharded
      )
-@@ -1401,7 +1609,7 @@ def estimate_exl3_checkpoint_bytes(
- 
-     if draft_bits is not None:
+     backbone_replicated_bytes = (
+-        vocab * hidden * 2
++        (vocab * hidden + vocab * 2 if use_nvfp4_dense else vocab * hidden * 2)
+         + hidden * 2
+         + num_layers * _per_layer_replicated_non_moe(num_experts)
+         + routed_replicated_bytes
+@@ -2154,25 +2355,13 @@ def estimate_exl3_checkpoint_bytes(
+     )
+     if draft_bits is not None and all(b is not None for b in draft_bits):
          draft_w_bytes = sum(
--            3 * draft_experts * hidden * inter * b // 8 for b in draft_bits
-+            draft_experts * hidden * inter * s // 16 for s in draft_bits
+-            3
+-            * draft_experts
+-            * hidden
+-            * inter
+-            * _exl3_half_bits(b, allowed=EXL3_EXPERT_BITS)
+-            // 16
++            draft_experts * hidden * inter * _layer_half_bits_sum(b) // 16
+             for b in draft_bits
+             if b is not None
          )
-     else:
-         mtp_bits = float(quant.get("mtp_bits", 4.0))
-@@ -1416,12 +1624,12 @@ def estimate_exl3_checkpoint_bytes(
+     elif draft_bits is not None and any(b is not None for b in draft_bits):
+         partial_draft_w_bytes = sum(
+-            (
+-                3
+-                * draft_experts
+-                * hidden
+-                * inter
+-                * _exl3_half_bits(b, allowed=EXL3_EXPERT_BITS)
+-                // 16
+-            )
++            (draft_experts * hidden * inter * _layer_half_bits_sum(b) // 16)
+             if b is not None
+             else (3 * draft_experts * hidden * inter * mtp_half_bits // 16)
+             for b in draft_bits
+@@ -2188,12 +2377,12 @@ def estimate_exl3_checkpoint_bytes(
      draft_sharded_inter_bytes = (
          draft_layers * per_layer_shared_inter + draft_w_bytes + draft_inter_bytes
      )
@@ -1175,10 +1293,10 @@ index 36f1f82..c8b2653 100644
          + vocab * markov_rank * 2
      )
 diff --git a/hyperflare_recipes/recipes/deepseek41/recipe.py b/hyperflare_recipes/recipes/deepseek41/recipe.py
-index 0b4788e..7f4a135 100644
+index ecc9d83..24bda03 100644
 --- a/hyperflare_recipes/recipes/deepseek41/recipe.py
 +++ b/hyperflare_recipes/recipes/deepseek41/recipe.py
-@@ -416,6 +416,16 @@ class DeepSeek41Parameters(RecipeParameters):
+@@ -929,6 +929,15 @@ class DeepSeek41Parameters(RecipeParameters):
          ):
              # Mark SM103 probes non-fitting during automatic selection on mixed hosts.
              return max(headroom_bytes, max(gpu.free_bytes for gpu in context.gpus) + 1)
@@ -1189,13 +1307,12 @@ index 0b4788e..7f4a135 100644
 +            and context.gpus
 +            and all(getattr(gpu, "integrated", False) for gpu in context.gpus)
 +        ):
-+            # Single-Spark integrated UMA EXL3: _TUNING_GROWTH_BYTES (1 GiB) plus rank overhead
-+            # already reserve physical headroom.
++            # Single-Spark integrated UMA EXL3: rank overhead already reserves physical headroom.
 +            return 0
          if (
              not self.tiered_moe_offload.enabled
              and context.world_size == 2
-@@ -632,8 +642,22 @@ def _inspect_exl3_replacement(metadata: Path, replacement: Checkpoint) -> Checkp
+@@ -1351,8 +1360,22 @@ def _inspect_exl3_replacement(metadata: Path, replacement: Checkpoint) -> Checkp
          device_bytes=device_bytes,
          draft_bytes=draft_bytes,
          scale_compressed_device_bytes={},
@@ -1220,17 +1337,31 @@ index 0b4788e..7f4a135 100644
      )
      return DeepSeek41Checkpoint(
          **base_fields,
+diff --git a/hyperflare_recipes/recipes/deepseek41/staged.py b/hyperflare_recipes/recipes/deepseek41/staged.py
+index 59f0f10..771d565 100644
+--- a/hyperflare_recipes/recipes/deepseek41/staged.py
++++ b/hyperflare_recipes/recipes/deepseek41/staged.py
+@@ -1115,6 +1115,10 @@ def _layer_structural_signature(
+     shared = getattr(layer, "shared", None)
+     experts_sig = (
+         None if experts is None else type(experts).__name__,
++        getattr(experts, "workspace_nbytes", None),
++        getattr(experts, "scale_layouts", None),
++        bool(getattr(experts, "accepts_prequant_mxfp8", False)),
++        bool(getattr(experts, "accepts_prequant_a4", False)),
+         bool(getattr(experts, "async_csf_reuses_across_halves", False)),
+         bool(getattr(experts, "has_parked_experts", False)),
+         None if shared is None else type(shared).__name__,
 diff --git a/hyperflare_recipes/recipes/deepseek41/weights.py b/hyperflare_recipes/recipes/deepseek41/weights.py
-index a73ed94..3a30888 100644
+index c2c3a2f..14e4e0b 100644
 --- a/hyperflare_recipes/recipes/deepseek41/weights.py
 +++ b/hyperflare_recipes/recipes/deepseek41/weights.py
-@@ -84,25 +84,46 @@ class DSparkWeights:
-     draft_head: object | None = None
+@@ -368,33 +368,51 @@ class DSparkWeights:
  
      @classmethod
--    def load(cls, loader, *, confidence=False, vocabulary_parallel_sampling=False, markov_head_quantization=None):
-+    def load(cls, loader, *, confidence=False, vocabulary_parallel_sampling=False, markov_head_quantization=None,
-+             stage_transient=None, stage_cleanup=None):
+     def load(cls, loader, *, confidence=False, vocabulary_parallel_sampling=False, markov_head_quantization=None,
+-             park_markov_embedding=None):
++             park_markov_embedding=None, stage_transient=None, stage_cleanup=None):
 +        from contextlib import nullcontext
 +        _ctx = stage_transient if stage_transient is not None else (lambda: nullcontext())
 +        _clean = stage_cleanup if stage_cleanup is not None else (lambda: None)
@@ -1239,20 +1370,28 @@ index a73ed94..3a30888 100644
          markov_name = last + ".markov_head.head.weight"
 +        if markov_name not in loader._sources and (last + ".markov_head.markov_w2.weight") in loader._sources:
 +            markov_name = last + ".markov_head.markov_w2.weight"
-+        markov_embed_name = last + ".markov_head.embed.weight"
-+        if markov_embed_name not in loader._sources and (last + ".markov_head.markov_w1.weight") in loader._sources:
-+            markov_embed_name = last + ".markov_head.markov_w1.weight"
++        embed_name = last + ".markov_head.embed.weight"
++        if embed_name not in loader._sources and (last + ".markov_head.markov_w1.weight") in loader._sources:
++            embed_name = last + ".markov_head.markov_w1.weight"
          temporary = markov_head_quantization in ("nvfp4", "fp8")
          main_rows = main_projection_partition(
              loader.config.text["hidden_size"], loader.shard, block_size=loader.block_size
          )
+-        embed_name = last + ".markov_head.embed.weight"
+-        if park_markov_embedding is None:
+-            markov_embedding = loader.load_tensor(embed_name)
+-        else:
+-            with _parking_pool():
+-                markov_embedding = _park_on_host(
+-                    park_markov_embedding, embed_name, loader.load_tensor(embed_name, temporary=True),
+-                )
 -        return cls(tuple(loader.load_layer(i, draft=True) for i in range(config.layers)),
 -            loader.load_linear("mtp.0.main_proj", rows=main_rows),
 -            # Keep context_kv ([1536, 5120], ~8.1 MB weight read) replicated: TP4 would save
 -            # ~6.1 MB/rank (~3.7 us at 1.65 TB/s), less than a second AllGather (~4.5 us).
 -            loader.load_linear_group(tuple(f"mtp.{i}.attn.wkv" for i in range(config.layers))),
 -            loader.load_tensor("mtp.0.main_norm.weight"),
--            loader.load_tensor(last + ".norm.weight"), loader.load_tensor(last + ".markov_head.embed.weight"),
+-            loader.load_tensor(last + ".norm.weight"), markov_embedding,
 -            loader.load_padded_tensor(markov_name, rows=loader.shard.padded_partition(129280, alignment=64),
 -                                      temporary=temporary) if vocabulary_parallel_sampling
 -            else loader.load_tensor(markov_name, temporary=temporary),
@@ -1263,11 +1402,17 @@ index a73ed94..3a30888 100644
 +                draft_layers.append(loader.load_layer(i, draft=True))
 +                _clean()
 +        with _ctx():
++            if park_markov_embedding is None:
++                markov_embedding = loader.load_tensor(embed_name)
++            else:
++                with _parking_pool():
++                    markov_embedding = _park_on_host(
++                        park_markov_embedding, embed_name, loader.load_tensor(embed_name, temporary=True),
++                    )
 +            main_proj = loader.load_linear("mtp.0.main_proj", rows=main_rows)
 +            context_kv = loader.load_linear_group(tuple(f"mtp.{i}.attn.wkv" for i in range(config.layers)))
 +            main_norm = loader.load_tensor("mtp.0.main_norm.weight")
 +            last_norm = loader.load_tensor(last + ".norm.weight")
-+            markov_embed = loader.load_tensor(markov_embed_name)
 +            markov_head = (
 +                loader.load_padded_tensor(markov_name, rows=loader.shard.padded_partition(129280, alignment=64),
 +                                          temporary=temporary) if vocabulary_parallel_sampling
@@ -1279,22 +1424,25 @@ index a73ed94..3a30888 100644
 +                markov_head = fp8_markov_head(markov_head)
 +            conf_head = loader.load_tensor(last + ".confidence_head.proj.weight") if confidence else None
 +            _clean()
-+        return cls(tuple(draft_layers), main_proj, context_kv, main_norm, last_norm, markov_embed, markov_head, conf_head)
++        return cls(tuple(draft_layers), main_proj, context_kv, main_norm, last_norm, markov_embedding, markov_head, conf_head)
  
  
  @dataclass(frozen=True)
-@@ -124,11 +145,33 @@ class ModelWeights:
-              expert_scale_compression=None, draft_head_quantization=None, markov_head_quantization=None,
-              vocabulary_parallel_sampling=False, engram_full_projection=None,
-              row_shard_attention=False, tiered_packer=None, share_expert_slabs=False,
--             steering_sidecar=None, lcm_shards=None, trellismx_source=_UNSET):
-+             steering_sidecar=None, lcm_shards=None, trellismx_source=_UNSET, transient_storage=None):
+@@ -424,7 +442,10 @@ class ModelWeights:
+              row_shard_attention=False, zero_rep_attention=False, shard_embed_tokens=False,
+              tiered_packer=None, share_expert_slabs=False,
+              steering_sidecar=None, lcm_shards=None, trellismx_source=_UNSET,
+-             host_allocator=None, policy=None, peers=None):
++             host_allocator=None, policy=None, peers=None, transient_storage=None):
 +        from contextlib import nullcontext
 +        import sys as _sys
 +
          config = ModelConfig.load(manifest.metadata_path)
          if row_shard_attention and shard.world_size > 1:
              config.require_planned_attention_schedule()
+@@ -433,6 +454,28 @@ class ModelWeights:
+         park_vision = bool(mem is not None and mem.vision_host and host_allocator is not None)
+         park_markov = host_allocator if (mem is not None and mem.markov_embed_host and host_allocator is not None) else None
          before = allocated_tensor_bytes(device)
 +
 +        def _stage_transient():
@@ -1302,9 +1450,12 @@ index a73ed94..3a30888 100644
 +
 +        def _mp(tag, min_avail_gib: float = 0.9):
 +            avail = 0.0
-+            for _l in open("/proc/meminfo"):
-+                if _l.startswith("MemAvailable:"):
-+                    avail = int(_l.split()[1]) / (1024 * 1024)
++            try:
++                for _l in open("/proc/meminfo"):
++                    if _l.startswith("MemAvailable:"):
++                        avail = int(_l.split()[1]) / (1024 * 1024)
++            except OSError:
++                return
 +            _sys.stderr.write(
 +                f"[MEM {tag}] alloc={allocated_tensor_bytes(device)/(1<<30):.3f}GiB "
 +                f"torch_alloc={torch.cuda.memory_allocated(device)/(1<<30):.3f}GiB "
@@ -1318,48 +1469,52 @@ index a73ed94..3a30888 100644
          with DeepSeekWeightLoader(manifest, device, shard=shard, progress=progress, dspark=dspark,
                                   expert_scale_compression=expert_scale_compression,
                                   engram_full_projection=engram_full_projection,
-@@ -136,29 +179,190 @@ class ModelWeights:
-                                  share_expert_slabs=share_expert_slabs,
-                                  lcm_shards=lcm_shards,
-                                  trellismx_source=trellismx_source) as loader:
--            embedding, norm = loader.load_tensors(("embed.weight", "norm.weight"))
--            head = loader.load_padded_tensor("head.weight", rows=shard.padded_partition(129280, alignment=64))
--            layers = tuple(loader.load_layer(i) for i in range(config.layers))
--            draft = DSparkWeights.load(loader, confidence=confidence,
--                vocabulary_parallel_sampling=vocabulary_parallel_sampling,
--                markov_head_quantization=markov_head_quantization) if dspark else None
--            if draft is not None:
--                if draft_head_quantization == "nvfp4":
--                    draft = replace(draft, draft_head=nvfp4_draft_head(head))
--                elif draft_head_quantization == "mxfp8":
--                    draft = replace(draft, draft_head=mxfp8_draft_head(head))
--                if markov_head_quantization == "nvfp4":
--                    draft = replace(draft, markov_head=nvfp4_draft_head(draft.markov_head))
--                elif markov_head_quantization == "fp8":
--                    draft = replace(draft, markov_head=fp8_markov_head(draft.markov_head))
--            vision = ({name: loader.load_tensor(name) for name in loader._sources
--                       if name.startswith(("vision.", "aligner.", "image_"))}
--                      if config.vision is not None else None)
--            replicated_attention = (
--                {i: loader.load_replicated_attention(i)
--                 for i in row_shard_attention_encoder_layers(config)}
--                if row_shard_attention and shard.world_size > 1 else None
+@@ -444,18 +487,133 @@ class ModelWeights:
+                                  policy=policy,
+                                  row_shard_attention=row_shard_attention,
+                                  peers=peers) as loader:
+-            if shard_embed_tokens:
+-                rows = token_embedding_rows(config.text["vocab_size"], shard.world_size, lcm_shards)
+-                embedding = loader.load_padded_tensor("embed.weight", rows=(shard.rank * rows, (shard.rank + 1) * rows))
+-                norm = loader.load_tensor("norm.weight")
+-            elif park_embedding:
+-                with _parking_pool():
+-                    embedding = _park_on_host(
+-                        host_allocator, "embed.weight", loader.load_tensor("embed.weight", temporary=True),
 +            from .exl3 import (
 +                _E2M1_BOUNDS,
 +                _pack_bf16_as_nvfp4,
 +                dequantize_mul1_source_slice,
 +                ds41_exl3_dense_format,
-             )
++            )
 +            use_compact_nvfp4 = bool(getattr(config, "is_exl3", False) and ds41_exl3_dense_format() == "nvfp4")
 +            head_rows = shard.padded_partition(129280, alignment=64)
 +
++            def _stage_cleanup():
++                if hasattr(loader, "_exl3_cache") and loader._exl3_cache is not None:
++                    loader._exl3_cache.clear()
++                if getattr(loader, "_session", None) is not None:
++                    loader._session.transform_scratch = None
++                if torch.device(device).type == "cuda":
++                    torch._C._cuda_clearCublasWorkspaces()
++
 +            with _stage_transient():
-+                norm = loader.load_tensor("norm.weight")
-+                if use_compact_nvfp4:
++                if shard_embed_tokens:
++                    rows = token_embedding_rows(config.text["vocab_size"], shard.world_size, lcm_shards)
++                    embedding = loader.load_padded_tensor("embed.weight", rows=(shard.rank * rows, (shard.rank + 1) * rows))
++                    norm = loader.load_tensor("norm.weight")
++                elif park_embedding:
++                    with _parking_pool():
++                        embedding = _park_on_host(
++                            host_allocator, "embed.weight", loader.load_tensor("embed.weight", temporary=True),
++                        )
++                    norm = loader.load_tensor("norm.weight")
++                elif use_compact_nvfp4:
 +                    from hyperflare_recipes.components.embedding import FP8RowEmbedding
 +                    from ignition.preparation.persistent import persistent_empty
 +                    from ignition.preparation.tensor_metadata import record_numeric_tensor
 +
++                    norm = loader.load_tensor("norm.weight")
 +                    emb_src = loader._sources["embed.weight"]
 +                    vocab_n, emb_k = int(emb_src.shape[0]), int(emb_src.shape[1])
 +                    emb_vals = persistent_empty((vocab_n, emb_k), dtype=torch.float8_e4m3fn, device=device)
@@ -1379,7 +1534,7 @@ index a73ed94..3a30888 100644
 +                    record_numeric_tensor(emb_scales)
 +                    embedding = FP8RowEmbedding(emb_vals, emb_scales)
 +                else:
-+                    embedding = loader.load_tensor("embed.weight")
++                    embedding, norm = loader.load_tensors(("embed.weight", "norm.weight"))
 +
 +                if use_compact_nvfp4 and loader._has_exl3_linear("head"):
 +                    from b12x.gemm.blockscaled import pack_weight
@@ -1440,63 +1595,95 @@ index a73ed94..3a30888 100644
 +                        global_scale=gain,
 +                        global_scale_kind="multiplier",
 +                        allocate=persistent_empty,
-+                    )
+                     )
+-                norm = loader.load_tensor("norm.weight")
+-            else:
+-                embedding, norm = loader.load_tensors(("embed.weight", "norm.weight"))
 +                    del scales, bounds, max_abs, global_scale
 +                    for _t in (getattr(head, "values", None), getattr(head, "scale_mma", None), getattr(head, "global_scale", None)):
 +                        if isinstance(_t, torch.Tensor):
 +                            record_numeric_tensor(_t)
 +                    precomputed_nvfp4_draft_head = head
 +                else:
-+                    head = loader.load_padded_tensor("head.weight", rows=head_rows, temporary=False)
++                    head = loader.load_padded_tensor("head.weight", rows=head_rows)
 +                    precomputed_nvfp4_draft_head = None
-+                if hasattr(loader, "_exl3_cache") and loader._exl3_cache is not None:
-+                    loader._exl3_cache.clear()
-+                if getattr(loader, '_session', None) is not None:
-+                    loader._session.transform_scratch = None
-+                torch._C._cuda_clearCublasWorkspaces()
-+            _mp("after_embed_head")
++                _stage_cleanup()
++            if use_compact_nvfp4 and torch.device(device).type == "cuda":
++                _mp("after_embed_head")
 +
-+            layers_list = []
-+            for start_l in range(0, config.layers, 4):
-+                with _stage_transient():
-+                    for i in range(start_l, min(start_l + 4, config.layers)):
-+                        layers_list.append(loader.load_layer(i))
-+                    if hasattr(loader, "_exl3_cache") and loader._exl3_cache is not None:
-+                        loader._exl3_cache.clear()
-+                    if getattr(loader, '_session', None) is not None:
-+                        loader._session.transform_scratch = None
-+                    torch._C._cuda_clearCublasWorkspaces()
-+            layers = tuple(layers_list)
-+            _mp("after_40_layers")
+             if config.vision is not None and park_vision:
+                 vision = {}
+                 with _parking_pool():
+@@ -464,7 +622,6 @@ class ModelWeights:
+                             tensor = loader.load_tensor(name, temporary=True)
+                             vision[name] = _park_on_host(host_allocator, name, tensor)
+                             del tensor
+-                # Keep the three tiny 10 KiB sentinel vectors resident instead of allocating 2 MiB HostRegions each.
+                 for name in loader._sources:
+                     if name.startswith("image_"):
+                         vision[name] = loader.load_tensor(name, temporary=False)
+@@ -472,7 +629,7 @@ class ModelWeights:
+                 vision = None
+             if (park_embedding or park_vision) and torch.device(device).type == "cuda":
+                 torch.cuda.empty_cache()
+-            head = loader.load_padded_tensor("head.weight", rows=shard.padded_partition(129280, alignment=64))
 +
-+            def _stage_cleanup():
-+                if hasattr(loader, "_exl3_cache") and loader._exl3_cache is not None:
-+                    loader._exl3_cache.clear()
-+                if getattr(loader, "_session", None) is not None:
-+                    loader._session.transform_scratch = None
-+                torch._C._cuda_clearCublasWorkspaces()
+             auto_zero_rep_attention = bool(mem is not None and mem.zero_rep_attention)
+             replicated_attention = None
+             if (
+@@ -489,24 +646,64 @@ class ModelWeights:
+                         replicated_attention[i] = loader.load_replicated_attention(i)
+                     loaded_layers.append(loader.load_layer(i))
+                 layers = tuple(loaded_layers)
++            elif use_compact_nvfp4:
++                layers_list = []
++                for start_l in range(0, config.layers, 4):
++                    with _stage_transient():
++                        for i in range(start_l, min(start_l + 4, config.layers)):
++                            layers_list.append(loader.load_layer(i))
++                        _stage_cleanup()
++                layers = tuple(layers_list)
++                if torch.device(device).type == "cuda":
++                    _mp("after_40_layers")
+             else:
+                 layers = tuple(loader.load_layer(i) for i in range(config.layers))
+-            draft = DSparkWeights.load(loader, confidence=confidence,
 +
-+            if dspark:
-+                draft = DSparkWeights.load(
-+                    loader,
-+                    confidence=confidence,
-+                    vocabulary_parallel_sampling=vocabulary_parallel_sampling,
-+                    markov_head_quantization=markov_head_quantization,
-+                    stage_transient=_stage_transient,
-+                    stage_cleanup=_stage_cleanup,
-+                )
++            draft = DSparkWeights.load(
++                loader,
++                confidence=confidence,
+                 vocabulary_parallel_sampling=vocabulary_parallel_sampling,
+                 markov_head_quantization=markov_head_quantization,
+-                park_markov_embedding=park_markov) if dspark else None
++                park_markov_embedding=park_markov,
++                stage_transient=_stage_transient if use_compact_nvfp4 else None,
++                stage_cleanup=_stage_cleanup if use_compact_nvfp4 else None,
++            ) if dspark else None
+             if draft is not None:
+-                if draft_head_quantization == "nvfp4":
+-                    draft = replace(draft, draft_head=nvfp4_draft_head(head))
+-                elif draft_head_quantization == "mxfp8":
+-                    draft = replace(draft, draft_head=mxfp8_draft_head(head))
+-                if markov_head_quantization == "nvfp4":
+-                    draft = replace(draft, markov_head=nvfp4_draft_head(draft.markov_head))
+-                elif markov_head_quantization == "fp8":
+-                    draft = replace(draft, markov_head=fp8_markov_head(draft.markov_head))
 +                with _stage_transient():
 +                    if draft_head_quantization == "nvfp4":
-+                        draft = replace(draft, draft_head=precomputed_nvfp4_draft_head if precomputed_nvfp4_draft_head is not None else nvfp4_draft_head(head))
++                        draft = replace(
++                            draft,
++                            draft_head=precomputed_nvfp4_draft_head if precomputed_nvfp4_draft_head is not None else nvfp4_draft_head(head),
++                        )
 +                    elif draft_head_quantization == "mxfp8":
 +                        draft = replace(draft, draft_head=head if use_compact_nvfp4 else mxfp8_draft_head(head))
 +                    _stage_cleanup()
-+            else:
-+                draft = None
-+            _mp("after_dspark")
++            if use_compact_nvfp4 and torch.device(device).type == "cuda":
++                _mp("after_dspark")
 +
-+            with _stage_transient():
-+                if config.vision is not None:
+             if config.vision is not None and not park_vision:
+-                vision = {name: loader.load_tensor(name) for name in loader._sources
+-                          if name.startswith(("vision.", "aligner.", "image_"))}
++                with _stage_transient():
 +                    _vision_nvfp4_suffixes = (
 +                        ".attn.wqkv.weight",
 +                        ".attn.wo.weight",
@@ -1515,25 +1702,15 @@ index a73ed94..3a30888 100644
 +                            del t_bf16
 +                        else:
 +                            vision[name] = loader.load_tensor(name)
-+                else:
-+                    vision = None
-+                replicated_attention = (
-+                    {i: loader.load_replicated_attention(i)
-+                     for i in row_shard_attention_encoder_layers(config)}
-+                    if row_shard_attention and shard.world_size > 1 else None
-+                )
-+                if hasattr(loader, "_exl3_cache") and loader._exl3_cache is not None:
-+                    loader._exl3_cache.clear()
-+                if getattr(loader, '_session', None) is not None:
-+                    loader._session.transform_scratch = None
-+                torch._C._cuda_clearCublasWorkspaces()
-+            _mp("after_vision")
-         steering = (
-             None
-             if steering_sidecar is None
-@@ -245,6 +449,36 @@ class DeepSeekWeightLoader(BlockFP8WeightLoader):
-             prefix, rows=rows, columns=columns, pad=pad, temporary=temporary, k_alignment=k_alignment
-         )
++                    _stage_cleanup()
++            if use_compact_nvfp4 and torch.device(device).type == "cuda":
++                _mp("after_vision")
+             if (
+                 row_shard_attention
+                 and shard.world_size > 1
+@@ -713,7 +910,34 @@ class DeepSeekWeightLoader(BlockFP8WeightLoader):
+             )
+         return True
  
 +    def load_linear(self, prefix, *, rows=None, columns=None, **kwargs):
 +        if getattr(self.config, "is_exl3", False) and self._has_exl3_linear(prefix):
@@ -1557,18 +1734,16 @@ index a73ed94..3a30888 100644
 +            prefixes, row_ranges=row_ranges, column_range=column_range, pad=pad, **kwargs,
 +        )
 +
-+    def load_linear_columns(self, prefix, column_ranges, **kwargs):
+     def load_linear_columns(self, prefix, column_ranges, *, rows=None, contiguous_pair: bool = False):
 +        if getattr(self.config, "is_exl3", False) and self._has_exl3_linear(prefix):
 +            from .exl3 import load_exl3_nvfp4_linear_columns, should_use_nvfp4_for_exl3_prefix
 +
 +            if should_use_nvfp4_for_exl3_prefix(prefix):
 +                return load_exl3_nvfp4_linear_columns(self, prefix, tuple(column_ranges))
-+        return super().load_linear_columns(prefix, column_ranges, **kwargs)
-+
-     def load_attention_output(self, prefix, groups, *, pad=False):
-         if getattr(self.config, "is_exl3", False) and f"{prefix}.wo_a.slice.0.trellis" in self._sources:
-             from .exl3 import load_exl3_attention_output
-@@ -296,7 +530,7 @@ class DeepSeekWeightLoader(BlockFP8WeightLoader):
+         if getattr(self.config, "is_exl3", False):
+             self._reject_conflicting_exl3_weight(prefix)
+             if self._is_exl3_unquantized_float_linear(prefix):
+@@ -851,7 +1075,7 @@ class DeepSeekWeightLoader(BlockFP8WeightLoader):
                  raise ValueError(
                      f"{name}: expected global shape {expected} before TP padding, got {tuple(source.shape)}"
                  )
@@ -1577,33 +1752,44 @@ index a73ed94..3a30888 100644
              expected = (
                  int(self.config.text["vocab_size"]),
                  int(self.config.text.get("dspark_markov_rank", 256)),
-@@ -500,7 +734,7 @@ class DeepSeekWeightLoader(BlockFP8WeightLoader):
+@@ -1149,7 +1373,7 @@ class DeepSeekWeightLoader(BlockFP8WeightLoader):
                  raise ValueError(f"{ffn}: EXL3 MUL1 preparation did not retain TrellisWeightState")
          routed = ExpertWeights(self.load_tensor(ffn + ".gate.weight"),
              self.load_tensor(ffn + ".gate.bias"), experts, shared,
 -            self.load_tensor(ffn + ".gate.bias_vl") if self.config.vision is not None else None,
-+            self.load_tensor(ffn + ".gate.bias_vl") if (self.config.vision is not None and not draft and (ffn + ".gate.bias_vl") in self._sources) else None,
++            self.load_tensor(ffn + ".gate.bias_vl") if (self.config.vision is not None and (ffn + ".gate.bias_vl") in self._sources) else None,
              expert_trellis=expert_trellis)
          residual = {name: self.load_tensor(prefix + "." + name) for name in (
              "hc_attn_fn", "hc_attn_base", "hc_attn_scale", "hc_ffn_fn", "hc_ffn_base", "hc_ffn_scale",
-@@ -527,6 +761,8 @@ class DeepSeekWeightLoader(BlockFP8WeightLoader):
-                      for head in EmbeddingHeadPartition.rank_heads(
-                          24, r, shard.world_size, lcm_shards=self.lcm_shards
-                      )))
-+        if getattr(self.config, "is_exl3", False):
+@@ -1201,6 +1425,8 @@ class DeepSeekWeightLoader(BlockFP8WeightLoader):
+                             )
+                         ),
+                     )
++        if getattr(self.config, "is_exl3", False) and torch.device(self.device).type == "cuda":
 +            torch.cuda.empty_cache()
          return LayerWeights(result, routed, residual, engram)
  
  
-@@ -922,7 +1158,10 @@ def annotate_deepseek41_weights(
-     unpadded_intermediate = intermediate_size % (lcm_shards * 32) == 0
-     local_intermediate = intermediate_size // shard.world_size
- 
--    annotate_partition(weights.embedding, replicated)
-+    if isinstance(weights.embedding, torch.Tensor):
-+        annotate_partition(weights.embedding, replicated)
-+    else:
-+        _annotate_tree(weights.embedding, replicated)
+@@ -1424,12 +1650,18 @@ def annotate_deepseek41_weights(
+             raise ValueError("embedding does not match the canonical LCM row partition")
+         annotate_partition(weights.embedding, partition_dim0(weights.embedding, lcm_shards, my_shards))
+     else:
+-        annotate_partition(weights.embedding, replicated)
++        if isinstance(weights.embedding, torch.Tensor):
++            annotate_partition(weights.embedding, replicated)
++        else:
++            _annotate_tree(weights.embedding, replicated)
      annotate_partition(weights.norm, replicated)
-     if unpadded_vocab and weights.head.is_contiguous() and weights.head.shape[0] % len(my_shards) == 0:
-         annotate_partition(weights.head, partition_dim0(weights.head, lcm_shards, my_shards))
+-    if unpadded_vocab and weights.head.is_contiguous() and weights.head.shape[0] % len(my_shards) == 0:
+-        annotate_partition(weights.head, partition_dim0(weights.head, lcm_shards, my_shards))
++    if isinstance(weights.head, torch.Tensor):
++        if unpadded_vocab and weights.head.is_contiguous() and weights.head.shape[0] % len(my_shards) == 0:
++            annotate_partition(weights.head, partition_dim0(weights.head, lcm_shards, my_shards))
++        else:
++            annotate_partition(weights.head, opaque)
+     else:
+-        annotate_partition(weights.head, opaque)
++        _annotate_tree(weights.head, opaque)
+ 
+     def _annotate_layer(layer: LayerWeights, *, draft: bool) -> None:
+         attn = layer.attention

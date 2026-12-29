@@ -1,0 +1,246 @@
+{
+  "tag": "v2-1g-bal-clean",
+  "suite": "quick",
+  "decode": {
+    "prose": {
+      "x1": {
+        "concurrency": 1,
+        "temperature": 1.0,
+        "agg_tps": 40.8,
+        "stream_avg_tps": 40.64,
+        "avg_ttft_ms": 383.8,
+        "overlap_s": 6.274,
+        "wall_s": 6.66,
+        "total_tokens": 256,
+        "per_stream": [
+          {
+            "tps": 40.64,
+            "ttft_ms": 383.8,
+            "toks": 256,
+            "cached": 0
+          }
+        ]
+      },
+      "x2": {
+        "concurrency": 2,
+        "temperature": 1.0,
+        "agg_tps": 60.8,
+        "stream_avg_tps": 30.66,
+        "avg_ttft_ms": 388.4,
+        "overlap_s": 8.421,
+        "wall_s": 8.745,
+        "total_tokens": 512,
+        "per_stream": [
+          {
+            "tps": 30.56,
+            "ttft_ms": 322.1,
+            "toks": 256,
+            "cached": 70
+          },
+          {
+            "tps": 30.77,
+            "ttft_ms": 454.8,
+            "toks": 256,
+            "cached": 0
+          }
+        ]
+      },
+      "x3": {
+        "concurrency": 3,
+        "temperature": 1.0,
+        "agg_tps": 48.68,
+        "stream_avg_tps": 31.09,
+        "avg_ttft_ms": 2966.9,
+        "overlap_s": 15.777,
+        "wall_s": 15.867,
+        "total_tokens": 768,
+        "per_stream": [
+          {
+            "tps": 31.01,
+            "ttft_ms": 88.6,
+            "toks": 256,
+            "cached": 70
+          },
+          {
+            "tps": 26.98,
+            "ttft_ms": 176.7,
+            "toks": 256,
+            "cached": 59
+          },
+          {
+            "tps": 35.27,
+            "ttft_ms": 8635.3,
+            "toks": 256,
+            "cached": 0
+          }
+        ]
+      },
+      "x4": {
+        "concurrency": 4,
+        "temperature": 1.0,
+        "agg_tps": 57.27,
+        "stream_avg_tps": 29.15,
+        "avg_ttft_ms": 4715.2,
+        "overlap_s": 17.881,
+        "wall_s": 17.971,
+        "total_tokens": 1024,
+        "per_stream": [
+          {
+            "tps": 27.46,
+            "ttft_ms": 8686.0,
+            "toks": 256,
+            "cached": 70
+          },
+          {
+            "tps": 30.28,
+            "ttft_ms": 176.7,
+            "toks": 256,
+            "cached": 59
+          },
+          {
+            "tps": 26.88,
+            "ttft_ms": 89.7,
+            "toks": 256,
+            "cached": 62
+          },
+          {
+            "tps": 31.97,
+            "ttft_ms": 9908.6,
+            "toks": 256,
+            "cached": 0
+          }
+        ]
+      }
+    },
+    "coding": {
+      "x1_greedy": {
+        "concurrency": 1,
+        "temperature": 0.0,
+        "agg_tps": 52.31,
+        "stream_avg_tps": 52.2,
+        "avg_ttft_ms": 338.9,
+        "overlap_s": 9.789,
+        "wall_s": 10.128,
+        "total_tokens": 512,
+        "per_stream": [
+          {
+            "tps": 52.2,
+            "ttft_ms": 338.9,
+            "toks": 512,
+            "cached": 0
+          }
+        ]
+      },
+      "x1_temp1": {
+        "concurrency": 1,
+        "temperature": 1.0,
+        "agg_tps": 51.8,
+        "stream_avg_tps": 51.7,
+        "avg_ttft_ms": 90.2,
+        "overlap_s": 9.884,
+        "wall_s": 9.975,
+        "total_tokens": 512,
+        "per_stream": [
+          {
+            "tps": 51.7,
+            "ttft_ms": 90.2,
+            "toks": 512,
+            "cached": 72
+          }
+        ]
+      },
+      "x4_temp1": {
+        "concurrency": 4,
+        "temperature": 1.0,
+        "agg_tps": 67.91,
+        "stream_avg_tps": 34.8,
+        "avg_ttft_ms": 7966.1,
+        "overlap_s": 30.158,
+        "wall_s": 30.251,
+        "total_tokens": 2048,
+        "per_stream": [
+          {
+            "tps": 35.97,
+            "ttft_ms": 91.7,
+            "toks": 512,
+            "cached": 72
+          },
+          {
+            "tps": 32.49,
+            "ttft_ms": 547.0,
+            "toks": 512,
+            "cached": 0
+          },
+          {
+            "tps": 33.29,
+            "ttft_ms": 14629.8,
+            "toks": 512,
+            "cached": 0
+          },
+          {
+            "tps": 37.43,
+            "ttft_ms": 16595.8,
+            "toks": 512,
+            "cached": 0
+          }
+        ]
+      }
+    }
+  },
+  "long_ctx": {
+    "prefill": {
+      "4k": {
+        "prompt_tokens": 3932,
+        "cached_tokens": 0,
+        "ttft_s": 2.4702,
+        "prefill_tps": 1591.77,
+        "completion_tokens": 16
+      },
+      "8k": {
+        "prompt_tokens": 7885,
+        "cached_tokens": 0,
+        "ttft_s": 4.8631,
+        "prefill_tps": 1621.39,
+        "completion_tokens": 14
+      },
+      "16k": {
+        "prompt_tokens": 15732,
+        "cached_tokens": 1,
+        "ttft_s": 8.9955,
+        "prefill_tps": 1748.87,
+        "completion_tokens": 14
+      },
+      "64k": {
+        "prompt_tokens": 62930,
+        "cached_tokens": 1,
+        "ttft_s": 35.6312,
+        "prefill_tps": 1766.15,
+        "completion_tokens": 16
+      }
+    },
+    "niah": {
+      "32k": {
+        "pass": true,
+        "expected": "ALPHA-7392-COBALT",
+        "prompt_tokens": 31534,
+        "cached_tokens": 1,
+        "ttft_s": 17.9149,
+        "prefill_tps": 1760.21,
+        "decode_tps": 55.85,
+        "completion_tokens": 46,
+        "content": "ALPHA-7392-COBALT"
+      },
+      "64k": {
+        "pass": true,
+        "expected": "ORION-4819-QUARTZ",
+        "prompt_tokens": 62980,
+        "cached_tokens": 1,
+        "ttft_s": 35.6105,
+        "prefill_tps": 1768.58,
+        "decode_tps": 39.56,
+        "completion_tokens": 30,
+        "content": "ORION-4819-QUARTZ"
+      }
+    }
+  }
+}

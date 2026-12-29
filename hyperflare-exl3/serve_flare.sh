@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Launch the exported DeepSeek-V4.1-Flash-1214 EXL3-1.60bpw native core via pure-Rust `flare run`.
+# Launch the exported DeepSeek-V4.1-Flash-1214 EXL3-1.60bpw v2 native core via pure-Rust `flare run`.
+# Supports Dec 29 PR #1351 parked Engram disk reader threads and NVFP4 Engram blobs (103.0 GiB).
 set -euo pipefail
 
 HOST="${HOST:-0.0.0.0}"
@@ -11,8 +12,13 @@ SCHEDULER_POLICY="${SCHEDULER_POLICY:-balanced}"
 EMBED_WORKERS="${EMBEDDING_TABLE_WORKERS:-8}"
 EMBED_CACHE="${EMBEDDING_TABLE_CACHE_SIZE:-512M}"
 MEMORY_LIMIT="${MEMORY_LIMIT:-113G}"
+CONCURRENCY="${CONCURRENCY:-}"
 SERVED_MODEL_NAME="${SERVED_MODEL_NAME:-DeepSeek-V4.1-Flash-1214-EXL3-1.60bpw}"
-FLARE_BIN="${FLARE_BIN:-$(command -v flare || echo "$HOME/dsv41-flare-exl3/hyperflare/flare-cli/target/release/flare")}"
+FLARE_BIN="${FLARE_BIN:-$(command -v flare || echo "$HOME/dsv41-v2/bin/flare")}"
+
+if [[ -n "${FLARE_PREFILL_PRIORITY:-}" ]]; then
+  export FLARE_PREFILL_PRIORITY
+fi
 
 if [[ -n "${FLARE_PACKAGE:-}" ]]; then
   PACKAGE="$FLARE_PACKAGE"
@@ -39,6 +45,9 @@ CMD=(
 )
 if [[ -n "$MEMORY_LIMIT" ]]; then
   CMD+=(--memory-limit "$MEMORY_LIMIT")
+fi
+if [[ -n "$CONCURRENCY" ]]; then
+  CMD+=(--concurrency "$CONCURRENCY")
 fi
 if [[ -n "${EXTRA_FLARE_ARGS:-}" ]]; then
   # shellcheck disable=SC2206

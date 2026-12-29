@@ -1,0 +1,190 @@
+{
+  "tag": "v2-512m-tput",
+  "suite": "decode",
+  "decode": {
+    "prose": {
+      "x1": {
+        "concurrency": 1,
+        "temperature": 1.0,
+        "agg_tps": 36.83,
+        "stream_avg_tps": 36.69,
+        "avg_ttft_ms": 386.0,
+        "overlap_s": 6.95,
+        "wall_s": 7.337,
+        "total_tokens": 256,
+        "per_stream": [
+          {
+            "tps": 36.69,
+            "ttft_ms": 386.0,
+            "toks": 256,
+            "cached": 0
+          }
+        ]
+      },
+      "x2": {
+        "concurrency": 2,
+        "temperature": 1.0,
+        "agg_tps": 55.26,
+        "stream_avg_tps": 30.82,
+        "avg_ttft_ms": 389.5,
+        "overlap_s": 9.266,
+        "wall_s": 9.59,
+        "total_tokens": 512,
+        "per_stream": [
+          {
+            "tps": 33.72,
+            "ttft_ms": 322.7,
+            "toks": 256,
+            "cached": 69
+          },
+          {
+            "tps": 27.92,
+            "ttft_ms": 456.4,
+            "toks": 256,
+            "cached": 0
+          }
+        ]
+      },
+      "x3": {
+        "concurrency": 3,
+        "temperature": 1.0,
+        "agg_tps": 67.13,
+        "stream_avg_tps": 23.84,
+        "avg_ttft_ms": 451.8,
+        "overlap_s": 11.441,
+        "wall_s": 11.766,
+        "total_tokens": 768,
+        "per_stream": [
+          {
+            "tps": 24.74,
+            "ttft_ms": 323.8,
+            "toks": 256,
+            "cached": 69
+          },
+          {
+            "tps": 22.47,
+            "ttft_ms": 416.1,
+            "toks": 256,
+            "cached": 58
+          },
+          {
+            "tps": 24.31,
+            "ttft_ms": 615.4,
+            "toks": 256,
+            "cached": 0
+          }
+        ]
+      },
+      "x4": {
+        "concurrency": 4,
+        "temperature": 1.0,
+        "agg_tps": 80.4,
+        "stream_avg_tps": 21.33,
+        "avg_ttft_ms": 474.9,
+        "overlap_s": 12.736,
+        "wall_s": 13.067,
+        "total_tokens": 1024,
+        "per_stream": [
+          {
+            "tps": 21.01,
+            "ttft_ms": 417.8,
+            "toks": 256,
+            "cached": 69
+          },
+          {
+            "tps": 20.02,
+            "ttft_ms": 330.0,
+            "toks": 256,
+            "cached": 58
+          },
+          {
+            "tps": 20.58,
+            "ttft_ms": 504.9,
+            "toks": 256,
+            "cached": 61
+          },
+          {
+            "tps": 23.7,
+            "ttft_ms": 647.1,
+            "toks": 256,
+            "cached": 0
+          }
+        ]
+      }
+    },
+    "coding": {
+      "x1_greedy": {
+        "concurrency": 1,
+        "temperature": 0.0,
+        "agg_tps": 51.19,
+        "stream_avg_tps": 51.09,
+        "avg_ttft_ms": 340.6,
+        "overlap_s": 10.003,
+        "wall_s": 10.344,
+        "total_tokens": 512,
+        "per_stream": [
+          {
+            "tps": 51.09,
+            "ttft_ms": 340.6,
+            "toks": 512,
+            "cached": 0
+          }
+        ]
+      },
+      "x1_temp1": {
+        "concurrency": 1,
+        "temperature": 1.0,
+        "agg_tps": 44.59,
+        "stream_avg_tps": 44.5,
+        "avg_ttft_ms": 90.8,
+        "overlap_s": 11.482,
+        "wall_s": 11.573,
+        "total_tokens": 512,
+        "per_stream": [
+          {
+            "tps": 44.5,
+            "ttft_ms": 90.8,
+            "toks": 512,
+            "cached": 71
+          }
+        ]
+      },
+      "x4_temp1": {
+        "concurrency": 4,
+        "temperature": 1.0,
+        "agg_tps": 94.62,
+        "stream_avg_tps": 25.13,
+        "avg_ttft_ms": 948.0,
+        "overlap_s": 21.644,
+        "wall_s": 22.207,
+        "total_tokens": 2048,
+        "per_stream": [
+          {
+            "tps": 23.61,
+            "ttft_ms": 562.0,
+            "toks": 512,
+            "cached": 71
+          },
+          {
+            "tps": 27.91,
+            "ttft_ms": 1049.9,
+            "toks": 512,
+            "cached": 0
+          },
+          {
+            "tps": 24.45,
+            "ttft_ms": 1216.1,
+            "toks": 512,
+            "cached": 0
+          },
+          {
+            "tps": 24.57,
+            "ttft_ms": 963.9,
+            "toks": 512,
+            "cached": 0
+          }
+        ]
+      }
+    }
+  }
+}

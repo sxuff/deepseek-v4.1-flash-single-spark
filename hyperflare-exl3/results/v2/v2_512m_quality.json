@@ -1,0 +1,41 @@
+{
+  "tag": "v2-512m-bal-q",
+  "suite": "quality",
+  "quality": {
+    "math1_96083": {
+      "pass": true,
+      "tps": 60.28,
+      "ttft_s": 0.3233,
+      "content": "313 \u00d7 307 = 313 \u00d7 (300 + 7) = 93,900 + 2,191 = 96,091  \n96,091 + 129 = 96,220  \n96,220 \u2212 137 = 96,083  \n\n**Final integer: 96083**"
+    },
+    "tool_calling": {
+      "pass": true,
+      "finish_reason": "tool_calls",
+      "tool_calls": [
+        {
+          "id": "call_0c93387572c565cd1439cfd0bf94254d",
+          "type": "function",
+          "function": {
+            "name": "get_weather",
+            "arguments": "{\"city\": \"Tokyo\", \"unit\": \"celsius\"}"
+          }
+        },
+        {
+          "id": "call_088e00b6fc25883d2760d2143548f261",
+          "type": "function",
+          "function": {
+            "name": "convert_currency",
+            "arguments": "{\"amount\": 100, \"from\": \"USD\", \"to\": \"EUR\"}"
+          }
+        }
+      ]
+    },
+    "vision_4img": {
+      "pass": true,
+      "ttft_s": 0.8737,
+      "tps": 56.04,
+      "prompt_tokens": 792,
+      "content": "1. Red circle  \n2. Blue square  \n3. Green triangle  \n4. Yellow cross/plus shape"
+    }
+  }
+}

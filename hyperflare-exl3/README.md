@@ -1,127 +1,148 @@
-# DeepSeek-V4.1-Flash-1214 EXL3-1.60bpw on 1× NVIDIA DGX Spark (Pure-Rust HyperFlare)
+# DeepSeek-V4.1-Flash-1214 EXL3-1.60bpw on 1× NVIDIA DGX Spark (Pure-Rust HyperFlare `v2`)
 
-Production single-node deployment of [`tekosML/DeepSeek-V4.1-Flash-1214-EXL3-1.60bpw`](https://huggingface.co/tekosML/DeepSeek-V4.1-Flash-1214-EXL3-1.60bpw) (MIT license, zero re-quantization) on **one 128 GB NVIDIA DGX Spark** (`GB10`, ARM64 `sm_121a`, CUDA 13.0, `119.63 GiB` unified memory) using 100% open-source **HyperFlare (`b12x` + pure-Rust `flare run`)**.
+Production single-node **`v2`** deployment of [`tekosML/DeepSeek-V4.1-Flash-1214-EXL3-1.60bpw`](https://huggingface.co/tekosML/DeepSeek-V4.1-Flash-1214-EXL3-1.60bpw) (MIT license, zero re-quantization of transformer weights) on **one 128 GB NVIDIA DGX Spark / ASUS Ascent GX10** (`GB10`, ARM64 `sm_121a`, CUDA 13.0, `119.63 GiB` unified memory) using 100% open-source **HyperFlare (`b12x` + pure-Rust `flare run`)**.
 
-- **Resident GPU weights:** `107.84 GiB` (EXL3 `mul1` routed experts loaded zero-copy + NVFP4 dense/head/vision + per-row FP8 embedding + calibrated 3-layer DSpark MTP)
-- **Intact FP8 Engram tables (`188.83 GiB`):** streamed directly from local NVMe SSD (`0 B` RAM preload) with a `512 MiB` hot row cache + 8 disk I/O workers
-- **Context & Concurrency:** `1,048,576` max sequence length (**`1,325,184` physical KV tokens** + `313` shared prefix snapshot slots), **`4` parallel slots**, **Vision** (`text+image->text`, up to `1344×1344`), **3-layer DSpark MTP**
-- **Startup & Memory Hygiene:** **`27.7 s`** cold boot, **`1.4–1.5 GiB` `MemAvailable`**, **`0 B` swap** (with `hermes`, `sparkDash`, and desktop services running)
+### What's New in `v2` (vs `v1` Baseline)
 
-> **Real-time 1080p 60fps capture** ([`assets/dsv41-hyperflare-exl3-live.mp4`](assets/dsv41-hyperflare-exl3-live.mp4) · [`assets/dsv41-hyperflare-exl3-live.json`](assets/dsv41-hyperflare-exl3-live.json)): **`67.65 tok/s`** avg / **`82.33 tok/s`** peak (`622` tokens in `9.18 s`, `738 ms` TTFT, DSpark MTP-3) streamed live from pure-Rust `flare run` on 1× GB10.
+- **Full `NO_COMPILE=0` TorchInductor + PDL + `b12x` Autotuning + `#712` ConcurrentSharedExpert Overlap:**
+  - `45` compiled PDL CUDA graphs (`8,760` kernels in `1,045` modules, `427/427` staged templates via PR `#1304` tight integrated headroom) + offline prototype-layer `b12x` autotuning (`autotune_effort=default`) + `#712` shared-expert overlap scheduling (`213` trials), exported cleanly with **`0 B` swap**.
+- **NVFP4 Engram Tables (`103.00 GiB` vs `188.83 GiB` FP8 — `-85.83 GiB` / `-45.4%` Disk & SSD Bandwidth):**
+  - Streamed directly from HuggingFace CDN into HyperFlare's canonical `~/.cache/flare/cores/blobs/<sha256>.safetensors` format via [`scripts/stream_engram_nvfp4.py`](scripts/stream_engram_nvfp4.py) (`0 GiB` raw FP8 Engram ever stored on disk).
+  - Total self-contained native core shrinks from **`297 GiB` → `211 GiB`** (`107.84 GiB` resident GPU weights + `103.00 GiB` NVFP4 Engram), while fitting **`1.83×`** more hot Engram rows per MiB of RAM cache.
+- **Parked Engram Disk Reader Threads (PR `#1351`):**
+  - Eliminates per-batch SSD reader wake/join jitter in `helios/src/engram/reader.rs`, slashing `×2–×4` concurrent TTFT by **`40%–76%`** while boosting concurrent decode throughput up to **`+38.7%`**.
+
+> **Real-time 1080p 60fps capture (`v1` live demo)** ([`assets/dsv41-hyperflare-exl3-live.mp4`](assets/dsv41-hyperflare-exl3-live.mp4) · [`assets/dsv41-hyperflare-exl3-live.json`](assets/dsv41-hyperflare-exl3-live.json)): **`67.65 tok/s`** avg / **`82.33 tok/s`** peak (`622` tokens in `9.18 s`, `738 ms` TTFT, DSpark MTP-3) streamed live from pure-Rust `flare run` on 1× GB10.
 >
 > ![Live 1080p60 Capture — 67.6 tok/s avg / 82.3 tok/s peak](assets/dsv41-hyperflare-exl3-live.png)
 
 ---
 
-## Measured Production Results (`1× GB10`, `0 B` Swap)
+## Measured Production Results: `v2` vs `v1` (`1× GB10`, `0 B` Swap)
 
-All numbers below come directly from JSON receipts in [`results/`](results/).
+Every number below comes directly from raw JSON receipts in [`results/v2/`](results/v2/) (and [`results/`](results/) for `v1`). All runs use `--mtp-draft-tokens 7`, NVFP4 Vision (`1344×1344`), disk-streamed Engram (`8` workers), and `MEMORY_LIMIT=113G`.
 
-### Decode Throughput (`--mtp-draft-tokens 7`, 4 slots, Vision + Engram active)
+### Decode Throughput & Concurrent TTFT
 
-| Workload | Config | Aggregate `tok/s` | Per-Stream `tok/s` | Receipt |
-|---|---|---:|---:|---|
-| **Prose ×1** (`256 tok, temp=1.0, top_k=20, <think> ON`) | `512M` cache, `balanced`, `--no-mtp-adaptive-verification` | **`34.81`** | **`34.68`** | [`ab_cache512M_balanced_noadaptive.json`](results/ab_cache512M_balanced_noadaptive.json) |
-| **Prose ×1** (`256 tok, temp=1.0, top_k=20, <think> ON`) | `1G` cache, `balanced`, adaptive MTP | **`33.10`** | **`32.97`** | [`ab_cache1G_balanced_adaptive.json`](results/ab_cache1G_balanced_adaptive.json) |
-| **Prose ×2** (`2×256 tok`, overlapping) | `512M` cache, `balanced` | **`45.97`** | **`24.20`** | [`ab_cache512M_balanced_noadaptive.json`](results/ab_cache512M_balanced_noadaptive.json) |
-| **Prose ×3** (`3×256 tok`, overlapping) | `512M` cache, `balanced` | **`58.41`** | **`20.06`** | [`ab_cache512M_balanced_noadaptive.json`](results/ab_cache512M_balanced_noadaptive.json) |
-| **Prose ×4** (`4×256 tok`, overlapping) | `1G` cache, `balanced`, adaptive MTP | **`61.94`** | **`16.01`** | [`ab_cache1G_balanced_adaptive.json`](results/ab_cache1G_balanced_adaptive.json) |
-| **Coding ×1** (`512 tok, temp=1.0`) | `512M` cache, `throughput`, adaptive MTP | **`48.05`** | **`47.96`** | [`tuned_512m_throughput.json`](results/tuned_512m_throughput.json) |
-| **Coding ×1** (`512 tok, temp=0.0`) | baseline `balanced`, adaptive MTP | **`44.89`** | **`44.80`** | [`gate_quality_and_decode.json`](results/gate_quality_and_decode.json) |
-| **Coding ×4** (`4×512 tok, temp=1.0`, overlapping) | `512M` cache, `balanced`, `--no-mtp-adaptive-verification` | **`69.31`** | **`18.13`** | [`ab_cache512M_balanced_noadaptive.json`](results/ab_cache512M_balanced_noadaptive.json) |
-| **Math Reasoning ×1** (`367 tok, temp=0.0`) | baseline `balanced`, adaptive MTP | **`51.84`** | **`51.84`** | [`gate_quality_and_decode.json`](results/gate_quality_and_decode.json) |
-
-### Cold Uncached Prefill (`512M` Engram row cache, `8` disk workers, `balanced`, `1.33M` KV pool)
-
-| Tier | Prompt Tokens | `cached_tokens` | TTFT | Prefill `tok/s` | Receipt |
+| Workload | `v1` Best (`tok/s`) | `v2` (`512M`, 4 slots, `28.7 s` boot) | `v2` (`1G`, 2 slots, `1.85M` KV) | Gain (`v2` vs `v1`) | `v2` Receipt |
 |---|---:|---:|---:|---:|---|
-| **4K** | `5,285` | `0` | `3.56 s` | **`1,485.3`** | [`final_tuned_prefill_4k_to_128k.json`](results/final_tuned_prefill_4k_to_128k.json) |
-| **8K** | `10,488` | `0` | `6.44 s` | **`1,628.5`** | [`final_tuned_prefill_4k_to_128k.json`](results/final_tuned_prefill_4k_to_128k.json) |
-| **16K** | `20,807` | `1` | `12.07 s` | **`1,724.3`** | [`final_tuned_prefill_4k_to_128k.json`](results/final_tuned_prefill_4k_to_128k.json) |
-| **64K** | `82,905` | `1` | `48.19 s` | **`1,720.5`** | [`final_tuned_prefill_4k_to_128k.json`](results/final_tuned_prefill_4k_to_128k.json) |
-| **128K** | `165,802` | `1` | `97.18 s` | **`1,706.2`** | [`final_tuned_prefill_4k_to_128k.json`](results/final_tuned_prefill_4k_to_128k.json) |
+| **Prose ×1** (`256 tok, temp=1.0, <think> ON`) | `34.81` | **`39.25`** (`36.13` adaptive) | **`40.80`** (`384 ms` TTFT) | **`+17.2%`** (`+12.8%` @ 4-slot) | [`v2_1g_balanced_clean.json`](results/v2/v2_1g_balanced_clean.json) · [`v2_512m_balanced_noadaptive_decode.json`](results/v2/v2_512m_balanced_noadaptive_decode.json) |
+| **Prose ×2** (`2×256 tok`, overlapping) | `45.97` (`699 ms` TTFT) | **`55.39`** (`371 ms` TTFT) | **`60.80`** (`388 ms` TTFT) | **`+32.3%`** (`-45%` TTFT) | [`v2_1g_balanced_clean.json`](results/v2/v2_1g_balanced_clean.json) · [`v2_512m_balanced_noadaptive_decode.json`](results/v2/v2_512m_balanced_noadaptive_decode.json) |
+| **Prose ×3** (`3×256 tok`, overlapping) | `58.41` (`1,095 ms` TTFT) | **`67.13`** (`throughput`) · `64.85` (`314 ms` TTFT) | — *(2-slot mode)* | **`+14.9%`** (`-71%` TTFT) | [`v2_512m_throughput_decode.json`](results/v2/v2_512m_throughput_decode.json) · [`v2_512m_balanced_decode.json`](results/v2/v2_512m_balanced_decode.json) |
+| **Prose ×4** (`4×256 tok`, overlapping) | `61.94` (`1,477 ms` TTFT) | **`80.40`** (`throughput`) · `76.35` (`357 ms` TTFT) | — *(2-slot mode)* | **`+29.8%`** (`-76%` TTFT) | [`v2_512m_throughput_decode.json`](results/v2/v2_512m_throughput_decode.json) · [`v2_512m_balanced_decode.json`](results/v2/v2_512m_balanced_decode.json) |
+| **Coding ×1** (`512 tok, temp=0.0`) | `44.89` | **`51.19`** (`throughput`) · `49.69` (`balanced`) | **`52.31`** (`339 ms` TTFT) | **`+16.5%`** (`+14.0%` @ 4-slot) | [`v2_1g_balanced_clean.json`](results/v2/v2_1g_balanced_clean.json) · [`v2_512m_throughput_decode.json`](results/v2/v2_512m_throughput_decode.json) |
+| **Coding ×1** (`512 tok, temp=1.0`) | `48.05` | `47.89` (`balanced`) | **`51.80`** (`90 ms` TTFT) | **`+7.8%`** | [`v2_1g_balanced_clean.json`](results/v2/v2_1g_balanced_clean.json) · [`v2_512m_balanced_decode.json`](results/v2/v2_512m_balanced_decode.json) |
+| **Coding ×4** (`4×512 tok, temp=1.0`, overlapping) | `69.31` (`1,523 ms` TTFT) | **`96.12`** (`25.41/stream`, `915 ms` TTFT) | — *(2-slot mode)* | **`+38.7%`** (`-40%` TTFT) | [`v2_512m_balanced_decode.json`](results/v2/v2_512m_balanced_decode.json) |
+| **Math Reasoning ×1** (`313*307+129-137`) | `51.84` | **`60.28`** (`323 ms` TTFT) | — | **`+16.3%`** | [`v2_512m_quality.json`](results/v2/v2_512m_quality.json) |
+| **4-Image Vision VQA** (NVFP4 Vision) | `49.78` (`1.045 s` TTFT) | **`56.04`** (`0.874 s` TTFT) | — | **`+12.6%`** (`-16%` TTFT) | [`v2_512m_quality.json`](results/v2/v2_512m_quality.json) |
 
-*(Up to `1,804.2 tok/s` at 16K with `EMBEDDING_TABLE_CACHE_SIZE=1G`.)*
+### Cold Uncached Prefill (`cached_tokens ≤ 1`, `512M` & `1G` NVFP4 Engram Cache)
 
-### Quality & Multimodal Verification Gate
+| Tier | `v1` (`512M`, FP8 Engram) | `v2` (`512M`, NVFP4 Engram, 4 slots) | `v2` (`1G`, NVFP4 Engram, 2 slots) | `v2` Receipt |
+|---|---:|---:|---:|---|
+| **4K** | `1,485.3 tok/s` | **`1,548.4 tok/s`** (`3,932 tok`, `2.54 s`, `0` cached) | **`1,591.8 tok/s`** (`3,932 tok`, `2.47 s`, `0` cached) | [`v2_512m_balanced_prefill_niah.json`](results/v2/v2_512m_balanced_prefill_niah.json) · [`v2_1g_balanced_clean.json`](results/v2/v2_1g_balanced_clean.json) |
+| **8K** | `1,628.5 tok/s` | **`1,645.3 tok/s`** (`7,885 tok`, `4.79 s`, `1` cached) | `1,621.4 tok/s` (`7,885 tok`, `4.86 s`, `0` cached) | [`v2_512m_balanced_prefill_niah.json`](results/v2/v2_512m_balanced_prefill_niah.json) · [`v2_1g_balanced_clean.json`](results/v2/v2_1g_balanced_clean.json) |
+| **16K** | `1,724.3 tok/s` | **`1,747.8 tok/s`** (`15,732 tok`, `9.00 s`, `1` cached) | **`1,748.9 tok/s`** (`15,732 tok`, `9.00 s`, `1` cached) | [`v2_512m_balanced_prefill_niah.json`](results/v2/v2_512m_balanced_prefill_niah.json) · [`v2_1g_balanced_clean.json`](results/v2/v2_1g_balanced_clean.json) |
+| **64K** | `1,720.5 tok/s` | **`1,761.0 tok/s`** (`62,930 tok`, `35.74 s`, `1` cached) | **`1,766.2 tok/s`** (`62,930 tok`, `35.63 s`, `1` cached) | [`v2_512m_balanced_prefill_niah.json`](results/v2/v2_512m_balanced_prefill_niah.json) · [`v2_1g_balanced_clean.json`](results/v2/v2_1g_balanced_clean.json) |
+| **128K** | `1,706.2 tok/s` | **`1,753.0 tok/s`** (`125,882 tok`, `71.81 s`, `1` cached) | — | [`v2_512m_balanced_prefill_niah.json`](results/v2/v2_512m_balanced_prefill_niah.json) |
 
-| Check | Result | Details | Receipt |
+### Quality & Multimodal Verification Gate (10/10 PASS)
+
+| Check | Result | `v2` Verified Output & Speed | Receipt |
 |---|---|---|---|
-| **Arithmetic / Reasoning** (`313*307+129-137`) | **PASS** | Exact `96083` step-by-step at `51.84 tok/s` | [`gate_quality_and_decode.json`](results/gate_quality_and_decode.json) |
-| **Parallel Tool Calling** | **PASS** | `2/2` exact JSON tool calls (`get_weather` + `convert_currency`) | [`gate_quality_and_decode.json`](results/gate_quality_and_decode.json) |
-| **4-Image Vision VQA** (NVFP4 Vision) | **PASS** | `4/4` exact (`Red circle`, `Blue square`, `Green triangle`, `Yellow cross`) at `49.78 tok/s` | [`gate_quality_and_decode.json`](results/gate_quality_and_decode.json) |
-| **NIAH 32K** (`43,885` tok) | **PASS** | Exact `ALPHA-7392-COBALT`, decode `44.0 tok/s` | [`gate_prefill_and_niah.json`](results/gate_prefill_and_niah.json) |
-| **NIAH 64K** (`87,922` tok) | **PASS** | Exact `ORION-4819-QUARTZ`, decode `42.0 tok/s` | [`gate_prefill_and_niah.json`](results/gate_prefill_and_niah.json) |
-| **NIAH 128K** (`176,043` tok) | **PASS** | Exact `ZENITH-9054-AMBER`, decode `44.1 tok/s` | [`gate_prefill_and_niah.json`](results/gate_prefill_and_niah.json) |
+| **Arithmetic / Reasoning** (`313*307+129-137`) | **PASS** | Exact `96083` step-by-step at **`60.28 tok/s`** (`+16.3%` vs `v1`) | [`v2_512m_quality.json`](results/v2/v2_512m_quality.json) |
+| **Parallel Tool Calling** | **PASS** | `2/2` exact JSON tool calls (`get_weather` + `convert_currency`) | [`v2_512m_quality.json`](results/v2/v2_512m_quality.json) |
+| **4-Image Vision VQA** (NVFP4 Vision) | **PASS** | `4/4` exact (`Red circle`, `Blue square`, `Green triangle`, `Yellow cross`) at **`56.04 tok/s`**, `0.874 s` TTFT | [`v2_512m_quality.json`](results/v2/v2_512m_quality.json) |
+| **NIAH 32K** (`31,534` tok) | **PASS** | Exact `ALPHA-7392-COBALT`, prefill `1,757.6 tok/s`, decode **`56.28 tok/s`** (`+27.8%` vs `v1`) | [`v2_512m_balanced_prefill_niah.json`](results/v2/v2_512m_balanced_prefill_niah.json) |
+| **NIAH 64K** (`62,980` tok) | **PASS** | Exact `ORION-4819-QUARTZ`, prefill `1,755.5 tok/s`, decode **`46.20 tok/s`** (`+10.0%` vs `v1`) | [`v2_512m_balanced_prefill_niah.json`](results/v2/v2_512m_balanced_prefill_niah.json) |
+| **NIAH 128K** (`125,932` tok) | **PASS** | Exact `ZENITH-9054-AMBER`, prefill `1,751.9 tok/s`, decode **`42.60 tok/s`** | [`v2_512m_balanced_prefill_niah.json`](results/v2/v2_512m_balanced_prefill_niah.json) |
 
 ---
 
-## Original Engineering & Patches
+## Original Engineering & Patches (`v2`)
 
-All changes are 100% original patches on top of open-source `local-inference-lab/flashinfer` (`b12x`) and `local-inference-lab/hyperflare-recipes`:
+All changes are clean, minimal unified patches on top of open-source Dec 29 upstream repositories:
 
-1. **[`patches/flashinfer-b12x-exl3-halfbit-asym.patch`](patches/flashinfer-b12x-exl3-halfbit-asym.patch)** (20 files):
-   - Adds native half-bit (`1.0 / 1.5 / 2.0 / 2.5`) and asymmetric `(fc1_bits, fc2_bits)` EXL3 `mul1` support to `b12x` `trellis_t256` MoE kernels (matching `tekosML/DeepSeek-V4.1-Flash-1214-EXL3-1.60bpw`'s mixed `K2`, `K1.5/2.5`, `K1.5/2`, and `K1/2` layer schedule).
-   - Adds zero-copy `preassembled_w13` / `preassembled_w2` bypass of `assemble_uniform_slots` (verified bit-exact `torch.equal`, `cos=0.999996` vs ExLlamaV3).
-2. **[`patches/hyperflare-recipes-dsv41-160bpw-spark.patch`](patches/hyperflare-recipes-dsv41-160bpw-spark.patch)** (9 files):
-   - Zero-bounce EXL3 loader directly into `64 MiB`-chunked VMM `persistent_empty` regions (avoids Linux NVRM order-9 IOVA kmalloc failure under low UMA headroom).
-   - Compact `107.84 GiB` resident footprint on 1× GB10 via per-row FP8 E4M3 `embed` (`-0.62 GiB`, `cos=0.999646`), NVFP4 vision/aligner (`-0.65 GiB`), chunked NVFP4 `lm_head` shared with `draft_head` (`-0.35 GiB`), and NVFP4 `.wq_a`/`.wkv` (`-0.20 GiB`).
-   - Shared `_TMPL_BUFFERS` in `PreparedNVFP4GroupedOutputProjection` (`-2.67 GiB` catalog leak fix), per-stage `transient()` recycling (`torch_res = 0.000 GiB` between layer groups), `prep_pool` retirement prior to capture, and `max_split_size_mb:48` to prevent `prefill256` `62.8 MiB` MoE workspace fragmentation.
+1. **[`patches/flashinfer-b12x-exl3-halfbit-asym.patch`](patches/flashinfer-b12x-exl3-halfbit-asym.patch)** (base `local-inference-lab/flashinfer` `4d384dd9`, 15 files, `+255/-62`):
+   - Adds native half-bit (`1.0 / 1.5 / 2.0 / 2.5`) and asymmetric `(fc1_bits, fc2_bits)` EXL3 `mul1` support to `b12x` `trellis_t256` MoE kernels and `_tuning.py` cache keys (matching `tekosML/DeepSeek-V4.1-Flash-1214-EXL3-1.60bpw`'s mixed `K(2,2)`, `K(1.5,2.5)`, `K(1.5,2)`, and `K(1,2)` layer schedule; verified `cos = 0.999998–0.999999` on GB10).
+   - Adds zero-copy `preassembled_w13` / `preassembled_w2` bypass of `assemble_uniform_slots`.
+2. **[`patches/hyperflare-recipes-dsv41-160bpw-spark.patch`](patches/hyperflare-recipes-dsv41-160bpw-spark.patch)** (base `local-inference-lab/hyperflare-recipes` `61b47bd`, 11 files, `+943/-258`):
+   - Zero-bounce EXL3 loader directly into `64 MiB`-chunked VMM `persistent_empty` regions, compact `107.84 GiB` resident footprint (per-row FP8 `embed`, NVFP4 vision/aligner, shared NVFP4 `lm_head`/`draft_head`, NVFP4 `.wq_a`/`.wkv`, shared `_TMPL_BUFFERS`).
+   - Pre-quantized NVFP4 Engram manifest ingestion (`HYPERFLARE_DS41_ENGRAM_NVFP4_MANIFEST`) so zero raw FP8 Engram bytes are needed during export.
+   - Tight integrated headroom (`256 MiB` threshold inside `_tuning_headroom_scope` + `#712` `_tune_shared_expert_schedules`) unlocking PR `#1304` in-process parent-context `NO_COMPILE=0` + PDL compilation on a single 128 GB Spark with `0 B` swap.
+   - Distinct `experts_sig` fields in `staged.py` (`workspace_nbytes`, `scale_layouts`, `accepts_prequant_mxfp8`, `accepts_prequant_a4`) so mixed EXL3 bit-pair layers never collide in staged TorchInductor guard caches, plus `supports_split_wo_ab` compatibility in `attention.py`.
+3. **[`patches/hyperflare-inference-engram-parked-reader.patch`](patches/hyperflare-inference-engram-parked-reader.patch)** (base `local-inference-lab/hyperflare-inference` `c07d799`, 2 files, `+537/-36`):
+   - Ports PR `#1351` parked Engram disk reader worker threads (`helios/src/engram/reader.rs`) and optional `FLARE_PREFILL_PRIORITY` scheduler knob (`helios/src/scheduler/utility.rs`, default `1.0`).
 
 ---
 
-## Quick Start
+## Reproducible Quick Start (`0 B` Swap, `< 220 GiB` Peak Disk)
 
-### 1. Download Checkpoint (~300 GiB NVMe)
+### 1. Apply the Three Patches & Build `flare`
+
+Apply each patch in [`patches/`](patches/) to its matching upstream base (`flashinfer` `4d384dd9`, `hyperflare-recipes` `61b47bd`, `hyperflare-inference` `c07d799`), install `flashinfer` + `hyperflare-recipes` editable into your venv, and build pure-Rust `flare` (`cargo build --release -p flare-cli`).
+
+### 2. Stream NVFP4 Engram Directly from HF CDN (`103.0 GiB` Disk, `0 GiB` Raw FP8)
+
+```bash
+python3 scripts/stream_engram_nvfp4.py --workers 6
+```
+
+This streams both `engram-00001/00002` shards via HTTP Range directly through upstream `quantize_fp8_engram_chunk_to_nvfp4` into `~/.cache/flare/cores/blobs/<sha256>.safetensors` (`103.00 GiB` total) and writes `~/.cache/flare/engram_nvfp4_manifest.json` plus sparse local metadata headers.
+
+### 3. Download Transformer Shards Only (`110 GiB`, Excluding `189 GiB` Raw FP8 Engram)
 
 ```bash
 export HF_XET_HIGH_PERFORMANCE=1
 hf download tekosML/DeepSeek-V4.1-Flash-1214-EXL3-1.60bpw \
+  --exclude "engram-*" \
   --local-dir "$HOME/models/DeepSeek-V4.1-Flash-1214-EXL3-1.60bpw"
 ```
 
-### 2. Apply Patches & Export Native HyperFlare Core (One-Time)
+### 4. Offline Prototype `b12x` + `#712` Autotune Warmup (~90 GiB Free RAM, `0 B` Swap)
 
-Apply both patches in `patches/` to `flashinfer` (`b12x`) and `hyperflare-recipes`, then run:
+Deduplicates identical-topology layers (~10 prototype layers, ~25 GiB resident) so `b12x` autotunes every MoE bit-pair (`K(2,2)`, `K(1.5,2.5)`, `K(1.5,2)`, `K(1,2)`), MLA, DSA indexer, and shared-expert overlap schedule into `~/.cache/flare/kernels/b12x/preparation`:
 
 ```bash
+systemd-run --user --wait --pipe --collect -p LimitMEMLOCK=infinity \
+  python3 scripts/warmup_dsv41_b12x.py
+```
+
+### 5. Export `v2` Native HyperFlare Core (`NO_COMPILE=0` + PDL + `b12x`, `0 B` Swap)
+
+```bash
+# Optional: set HYPERFLARE_RELEASE_SHARDS_BEFORE_EXPORT=1 on tight 1 TB SSDs to
+# reclaim the 110 GiB source shards only after GPU capture completes in RAM.
 bash export_core.sh
 ```
 
-> **Note on disk headroom for Engram assembly:** `export_core.sh` writes `108 GiB` of GPU weight blobs + `188.8 GiB` of Engram blobs into `~/.cache/flare/cores/blobs/`. Ensure either `>= 380 GiB` free during first-time export, or pre-populate the two `91.5 GiB` Engram weight blobs sequentially into `~/.cache/flare/cores/blobs/<sha256>.safetensors` (requiring only `~200 GiB` free).
+Produces a self-contained **`211 GiB`** native core (`107.84 GiB` GPU weights + `103.00 GiB` zero-copy NVFP4 Engram blobs, `45` compiled PDL CUDA graphs).
 
-### 3. Launch Pure-Rust `flare run` Server (`27.7 s` Boot)
+### 6. Launch Pure-Rust `flare run` Server (`28.7 s` Boot)
 
 ```bash
 bash serve_flare.sh
 ```
 
-Default production settings in [`serve_flare.sh`](serve_flare.sh):
-- `--memory-limit 113G` → `1.33M` KV tokens + `313` prefix slots + `1.4 GiB` `MemAvailable` + `0 B` swap
+Default `v2` production settings in [`serve_flare.sh`](serve_flare.sh):
+- `--memory-limit 113G` → **`1.18M–1.27M` KV tokens**, **`4` parallel slots**, **`28.7 s` cold boot**, **`0 B` swap**
 - `--embedding-table-storage disk --embedding-table-workers 8 --embedding-table-cache-size 512M`
 - `--scheduler-policy balanced --mtp-draft-tokens 7`
 
-### 4. Verify OpenAI-Compatible Endpoint
+### 7. Verify Endpoint & Run Benchmark Suite
 
 ```bash
-curl -s http://localhost:5000/v1/models | jq '.data[0] | {id, max_model_len}'
-
-curl -s http://localhost:5000/v1/chat/completions \
-  -H "Content-Type: application/json" \
-  -d '{
-    "model": "DeepSeek-V4.1-Flash-1214-EXL3-1.60bpw",
-    "messages": [{"role": "user", "content": "Compute 313 * 307 + 129 - 137 step by step."}],
-    "temperature": 1.0,
-    "top_p": 0.95,
-    "max_tokens": 512
-  }'
+python3 scripts/bench_v2.py --suite all --tag verify --out /tmp/v2_verify.json
 ```
 
 ---
 
-## Memory & Tuning Guardrails (`~119.6 GiB` Unified RAM)
+## Memory & Concurrency Tuning Guardrails (`119.63 GiB` Unified RAM)
 
-- **Want even more OS headroom?** Set `MEMORY_LIMIT=112G EMBEDDING_TABLE_CACHE_SIZE=256M` (`~700K` KV tokens, `~2.4 GiB` free).
-- **Want `2.15M` KV tokens?** Set `EMBEDDING_TABLE_CACHE_SIZE=0 MEMORY_LIMIT=113G` (`2,155,392` KV tokens, `510` prefix slots; cold prefill trades down to `~1,100 tok/s`).
-- **Want peak `1,804 tok/s` prefill?** Set `EMBEDDING_TABLE_CACHE_SIZE=1G MEMORY_LIMIT=113G` (`801K` KV tokens, `4` slots, `0 B` swap).
-- **Want peak `×4` aggregate coding throughput (`69.3 tok/s`)?** Add `EXTRA_FLARE_ARGS="--no-mtp-adaptive-verification"`.
+- **Best 4-slot balanced default (`96.12 tok/s` coding ×4, `76.35 tok/s` prose ×4, `314–357 ms` TTFT, `1.18M` KV):** keep defaults (`EMBEDDING_TABLE_CACHE_SIZE=512M SCHEDULER_POLICY=balanced MEMORY_LIMIT=113G`).
+- **Peak 4-slot prose aggregate (`80.40 tok/s` prose ×4, `51.19 tok/s` coding ×1 greedy):** `SCHEDULER_POLICY=throughput EMBEDDING_TABLE_CACHE_SIZE=512M`.
+- **Peak single-user / 2-user speed + huge KV (`40.80 tok/s` prose ×1, `60.80 tok/s` prose ×2, `52.31 tok/s` coding ×1, `1.85M` KV tokens, `437` prefix slots):**
+  `EMBEDDING_TABLE_CACHE_SIZE=1G CONCURRENCY=2 MEMORY_LIMIT=113G bash serve_flare.sh`
+  *(Setting `CONCURRENCY=2` avoids `flare run`'s automatic 4→2 KV fallback reload and boots in ~28 s instead of ~58 s.)*
+- **More OS headroom (`~2.4 GiB` free):** `MEMORY_LIMIT=112G EMBEDDING_TABLE_CACHE_SIZE=256M`.
+- **Note on `FLARE_PREFILL_PRIORITY`:** Leave unset (default `1.0`) for multi-stream serving; higher values starve concurrent request admission.
